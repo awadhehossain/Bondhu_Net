@@ -1,0 +1,25 @@
+package com.error404.bondhunet.repository;
+
+import com.error404.bondhunet.entity.Channel;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface ChannelRepository extends JpaRepository<Channel, Long> {
+
+    Optional<Channel> findByName(String name);
+
+    Optional<Channel> findByJoinCodeAndPrivateChannelTrue(String joinCode);
+
+    /** Public channels plus the private channels this user has joined. */
+    @Query("""
+            select c from Channel c
+            where c.privateChannel = false
+               or c.id in (select m.channelId from ChannelMember m where m.userId = :userId)
+            order by c.privateChannel asc, c.name asc
+            """)
+    List<Channel> findVisibleTo(@Param("userId") Long userId);
+}

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Something went wrong', 'error')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="lost">
+    <svg class="lost__icon pixel-icon" data-pixel="broadcast" aria-hidden="true"></svg>
+    <p class="lost__code" th:text="'ERROR ' + ${status ?: ''}">ERROR</p>
+    <h1 class="lost__title">Something went wrong on this node.</h1>
+    <p class="muted lost__text">Try again in a moment. If it keeps happening, check that MySQL is running.</p>
+    <a class="btn btn--primary" th:href="@{/}">Back to BondhuNet</a>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,114 @@
+/* =========================================================
+   BondhuNet design tokens
+   Colours come from the two reference videos:
+   - the pixel dark/light switch (violet rim light at night, amber glow by day)
+   - the dark 6-digit verification card
+   ========================================================= */
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0B0A10;
+  --bg-spot: rgba(139, 124, 246, 0.10);
+  --surface: #1C1B2B;
+  --surface-top: #232236;
+  --tile: #26243A;
+  --tile-hover: #2D2B44;
+  --border: #34314A;
+  --text: #F2F1F7;
+  --text-muted: #9A97AD;
+  --accent: #8B7CF6;
+  --accent-soft: rgba(139, 124, 246, 0.16);
+  --accent-glow: rgba(139, 124, 246, 0.55);
+  --rim: rgba(176, 166, 255, 0.75);
+  --danger: #F0567A;
+  --danger-soft: rgba(240, 86, 122, 0.14);
+  --danger-glow: rgba(240, 86, 122, 0.5);
+  --success: #2DD4A0;
+  --success-soft: rgba(45, 212, 160, 0.14);
+  --success-glow: rgba(45, 212, 160, 0.5);
+
+  --btn-primary-bg: #F2F1F7;
+  --btn-primary-fg: #0B0A10;
+  --shadow-card: 0 30px 60px -30px rgba(0, 0, 0, 0.75), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+
+  /* theme switch */
+  --sw-track: #13121B;
+  --sw-track-edge: #2A2838;
+  --sw-knob-top: #3B3948;
+  --sw-knob-bottom: #24222F;
+  --sw-icon: #F2F1F7;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #ECE9E4;
+  --bg-spot: rgba(255, 154, 31, 0.10);
+  --surface: #FFFFFF;
+  --surface-top: #FFFFFF;
+  --tile: #F4F2EF;
+  --tile-hover: #EDEAE6;
+  --border: #D9D5CF;
+  --text: #17161C;
+  --text-muted: #6B6875;
+  --accent: #FF9A1F;
+  --accent-soft: rgba(255, 154, 31, 0.16);
+  --accent-glow: rgba(255, 154, 31, 0.55);
+  --rim: rgba(255, 154, 31, 0.85);
+  --danger: #E0345C;
+  --danger-soft: rgba(224, 52, 92, 0.10);
+  --danger-glow: rgba(224, 52, 92, 0.35);
+  --success: #12A87A;
+  --success-soft: rgba(18, 168, 122, 0.12);
+  --success-glow: rgba(18, 168, 122, 0.35);
+
+  --btn-primary-bg: #17161C;
+  --btn-primary-fg: #FFFFFF;
+  --shadow-card: 0 24px 50px -28px rgba(60, 40, 10, 0.35), 0 1px 0 rgba(255, 255, 255, 0.8) inset;
+
+  --sw-track: #F7F5F2;
+  --sw-track-edge: #DDD8D1;
+  --sw-knob-top: #FFFFFF;
+  --sw-knob-bottom: #F3F1EE;
+  --sw-icon: #2A2830;
+}
+
+:root {
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;
+
+  --radius-card: 24px;
+  --radius-tile: 16px;
+  --radius-pill: 999px;
+
+  --fast: 180ms;
+  --medium: 450ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-bounce: cubic-bezier(0.6, -0.25, 0.3, 1.35);
+}

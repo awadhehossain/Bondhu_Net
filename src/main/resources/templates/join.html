@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Join a private channel', 'join')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="join">
+    <section class="join__card card" data-join>
+        <h1 class="join__title" data-join-title id="join-title">Join a private channel</h1>
+        <p class="join__subtitle muted" data-join-subtitle>Enter the 6-digit code your CR shared with you.</p>
+
+        <form th:action="@{/channels/join}" method="post" data-join-form autocomplete="off">
+            <div class="tiles" role="group" aria-labelledby="join-title" data-tiles
+                 th:classappend="${codeError != null} ? 'is-error'">
+                <input class="tile tabular" name="digit" type="text" inputmode="numeric" pattern="[0-9]*"
+                       maxlength="1" autocomplete="one-time-code" aria-label="Digit 1 of 6" required>
+                <input class="tile tabular" name="digit" type="text" inputmode="numeric" pattern="[0-9]*"
+                       maxlength="1" autocomplete="one-time-code" aria-label="Digit 2 of 6" required>
+                <input class="tile tabular" name="digit" type="text" inputmode="numeric" pattern="[0-9]*"
+                       maxlength="1" autocomplete="one-time-code" aria-label="Digit 3 of 6" required>
+                <input class="tile tabular" name="digit" type="text" inputmode="numeric" pattern="[0-9]*"
+                       maxlength="1" autocomplete="one-time-code" aria-label="Digit 4 of 6" required>
+                <input class="tile tabular" name="digit" type="text" inputmode="numeric" pattern="[0-9]*"
+                       maxlength="1" autocomplete="one-time-code" aria-label="Digit 5 of 6" required>
+                <input class="tile tabular" name="digit" type="text" inputmode="numeric" pattern="[0-9]*"
+                       maxlength="1" autocomplete="one-time-code" aria-label="Digit 6 of 6" required>
+
+                <!-- Drawn when the code is right: the tiles merge and a check mark appears -->
+                <svg class="tiles__check" viewBox="0 0 100 100" aria-hidden="true">
+                    <circle class="tiles__check-ring" cx="50" cy="50" r="28"></circle>
+                    <path class="tiles__check-mark" d="M37 51 L46.5 60.5 L64 42"></path>
+                </svg>
+            </div>
+
+            <p class="join__status" role="status" aria-live="polite" data-join-status
+               th:classappend="${codeError != null} ? 'is-error'"
+               th:text="${codeError}"></p>
+
+            <button class="btn btn--primary btn--block join__submit" type="submit" data-join-submit>Join channel</button>
+            <a class="btn btn--primary join__continue" href="/app" data-join-continue hidden>Continue</a>
+        </form>
+
+        <div class="ring-pill join__hint">
+            <svg class="pixel-icon" data-pixel="lock" aria-hidden="true"></svg>
+            <span>Codes are checked against MySQL</span>
+        </div>
+    </section>
+
+    <a class="join__back muted" th:href="@{/app}">← Back to channels</a>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script th:src="@{/js/code-tiles.js}"></script>
+</body>
+</html>

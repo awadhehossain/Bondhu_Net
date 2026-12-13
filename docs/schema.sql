@@ -1,0 +1,75 @@
+-- BondhuNet MySQL schema (for the report).
+-- You don't need to run this: Spring Data JPA creates these tables automatically
+-- (spring.jpa.hibernate.ddl-auto=update) the first time the app starts.
+
+CREATE DATABASE IF NOT EXISTS bondhunet;
+USE bondhunet;
+
+CREATE TABLE users (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  student_id VARCHAR(20) NOT NULL UNIQUE,
+  full_name VARCHAR(100) NOT NULL,
+  department VARCHAR(50),
+  batch VARCHAR(10),
+  role ENUM('STUDENT','CR','TEACHER') NOT NULL DEFAULT 'STUDENT',
+  password_hash VARCHAR(100) NOT NULL,
+  theme ENUM('DARK','LIGHT') NOT NULL DEFAULT 'DARK',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE channels (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(50) NOT NULL UNIQUE,
+  description VARCHAR(200),
+  is_private BOOLEAN NOT NULL DEFAULT FALSE,
+  join_code CHAR(6),
+  created_by BIGINT,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (created_by) REFERENCES users(id)
+);
+
+CREATE TABLE channel_members (
+  user_id BIGINT NOT NULL,
+  channel_id BIGINT NOT NULL,
+  joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, channel_id),
+  FOREIGN KEY (user_id) REFERENCES users(id),
+  FOREIGN KEY (channel_id) REFERENCES channels(id)
+);
+
+CREATE TABLE messages (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  message_uuid CHAR(36) NOT NULL UNIQUE,      -- same on every node, used to skip duplicates
+  channel_id BIGINT NOT NULL,
+  author_id BIGINT,                           -- NULL when the author is on another laptop
+  author_name VARCHAR(100) NOT NULL,
+  origin_node_id CHAR(36) NOT NULL,
+  type ENUM('CHAT','NOTICE') NOT NULL DEFAULT 'CHAT',
+  content TEXT NOT NULL,
+  lamport_clock BIGINT NOT NULL,
+  signature VARCHAR(200),
+  verified BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at DATETIME NOT NULL,
+  received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (channel_id) REFERENCES channels(id),
+  FOREIGN KEY (author_id) REFERENCES users(id)
+);
+
+CREATE TABLE peers (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  node_id CHAR(36) NOT NULL UNIQUE,
+  node_name VARCHAR(50) NOT NULL,
+  ip_address VARCHAR(45) NOT NULL,
+  tcp_port INT NOT NULL,
+  last_seen DATETIME NOT NULL,
+  status ENUM('ONLINE','OFFLINE') NOT NULL DEFAULT 'ONLINE'
+);
+
+CREATE TABLE sync_log (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  peer_node_id CHAR(36) NOT NULL,
+  direction ENUM('SENT','RECEIVED') NOT NULL,
+  message_count INT NOT NULL,
+  started_at DATETIME NOT NULL,
+  finished_at DATETIME
+);

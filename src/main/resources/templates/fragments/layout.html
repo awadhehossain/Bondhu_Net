@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Shared <head>: fonts, tokens, base styles and the page's own stylesheet -->
+<th:block th:fragment="head(title, pageCss)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · BondhuNet'">BondhuNet</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
+    <link rel="preload" th:href="@{/fonts/inter-latin-600-normal.woff2}" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" th:href="@{/css/tokens.css}">
+    <link rel="stylesheet" th:href="@{/css/base.css}">
+    <link rel="stylesheet" th:if="${pageCss != null}" th:href="@{/css/{file}.css(file=${pageCss})}">
+</th:block>
+
+<!-- Pixel dark/light switch (reference video 1) -->
+<button th:fragment="themeSwitch(size)" type="button" role="switch"
+        th:class="${size == 'large'} ? 'theme-switch theme-switch--large' : 'theme-switch'"
+        aria-label="Light mode" aria-checked="false" data-theme-switch>
+    <span class="theme-switch__knob">
+        <svg class="pixel-icon" viewBox="0 0 11 11" aria-hidden="true"></svg>
+    </span>
+</button>
+
+<!-- Top bar -->
+<header th:fragment="topbar" class="topbar">
+    <a class="brand" th:href="@{/}">
+        <svg class="pixel-icon" data-pixel="logo" aria-hidden="true"></svg>
+        <span>BondhuNet</span>
+    </a>
+    <div class="topbar__spacer"></div>
+    <nav class="topbar__nav" aria-label="Main">
+        <th:block th:replace="~{fragments/layout :: themeSwitch('small')}"></th:block>
+
+        <th:block th:if="${currentUser == null}">
+            <a class="btn btn--ghost btn--small hide-sm" th:href="@{/login}">Log in</a>
+            <a class="btn btn--primary btn--small" th:href="@{/register}">Create account</a>
+        </th:block>
+
+        <div class="topbar__user" th:if="${currentUser != null}">
+            <a class="btn btn--ghost btn--small hide-sm" th:href="@{/app}">Dashboard</a>
+            <span class="avatar" th:text="${currentUser.initials}" aria-hidden="true">AH</span>
+            <span class="topbar__name" th:text="${currentUser.fullName}">Name</span>
+            <form th:action="@{/logout}" method="post">
+                <button class="btn btn--ghost btn--small" type="submit">Log out</button>
+            </form>
+        </div>
+    </nav>
+</header>
+
+<!-- Scripts every page needs -->
+<th:block th:fragment="scripts">
+    <script th:src="@{/js/pixel.js}"></script>
+    <script th:src="@{/js/theme-switch.js}"></script>
+</th:block>
+
+</body>
+</html>

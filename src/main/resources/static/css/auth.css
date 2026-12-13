@@ -1,0 +1,80 @@
+/* Register and login pages */
+
+.auth {
+  display: grid;
+  place-items: start center;
+  min-height: calc(100vh - 68px);
+  padding: clamp(28px, 7vh, 72px) 16px 56px;
+}
+
+.auth__card {
+  width: min(560px, 100%);
+  padding: clamp(24px, 5vw, 40px);
+}
+.auth__card--narrow { width: min(420px, 100%); }
+
+.auth__badge {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 20px;
+  border-radius: 18px;
+  background: var(--tile);
+  border: 1px solid var(--border);
+  color: var(--accent);
+  box-shadow: inset 2px -2px 0 -1px var(--rim), -6px 8px 22px -10px var(--accent-glow);
+}
+.auth__badge .pixel-icon { width: 28px; height: 28px; filter: drop-shadow(0 0 4px var(--accent-glow)); }
+
+.auth__title { font-size: 28px; margin-bottom: 6px; }
+.auth__subtitle { margin-bottom: 26px; }
+
+.auth__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.auth__switch { margin: 20px 0 0; text-align: center; font-size: 14px; }
+
+form .btn--block { margin-top: 8px; height: 50px; }
+
+/* Role picker: three pill options */
+.roles { border: 0; padding: 0; margin: 0 0 16px; }
+.roles legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: var(--text-muted); }
+.roles__options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.role { position: relative; }
+.role input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.role span {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  padding: 0 8px;
+  border-radius: 14px;
+  background: var(--tile);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+  line-height: 1.2;
+  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+.role input:checked + span {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 0 16px -6px var(--accent-glow);
+}
+.role input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Wrong login: a short shake, like the code tiles */
+.shake { animation: shake 360ms var(--ease); }
+@keyframes shake {
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(3px); }
+}
+
+@media (max-width: 520px) {
+  .auth__row { grid-template-columns: 1fr; gap: 0; }
+}

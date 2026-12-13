@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Log in', 'auth')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="auth">
+    <section class="auth__card auth__card--narrow card" th:classappend="${loginError != null} ? 'shake'">
+        <div class="auth__badge"><svg class="pixel-icon" data-pixel="logo" aria-hidden="true"></svg></div>
+        <h1 class="auth__title">Welcome back</h1>
+        <p class="auth__subtitle muted">Log in to reach your channels on this laptop.</p>
+
+        <div class="alert alert--error" role="alert" th:if="${loginError != null}" th:text="${loginError}">
+            That ID and password don't match.
+        </div>
+
+        <form th:action="@{/login}" th:object="${form}" method="post" novalidate>
+            <input type="hidden" name="next" th:value="${next}">
+
+            <div class="field" th:classappend="${#fields.hasErrors('studentId') or loginError != null} ? 'has-error'">
+                <label for="studentId">Student or staff ID</label>
+                <input class="input tabular" id="studentId" type="text" th:field="*{studentId}"
+                       autocomplete="username" autofocus required>
+                <span class="field-error" th:if="${#fields.hasErrors('studentId')}" th:errors="*{studentId}"></span>
+            </div>
+
+            <div class="field" th:classappend="${#fields.hasErrors('password') or loginError != null} ? 'has-error'">
+                <label for="password">Password</label>
+                <input class="input" id="password" type="password" th:field="*{password}"
+                       autocomplete="current-password" required>
+                <span class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></span>
+            </div>
+
+            <button class="btn btn--primary btn--block" type="submit">Log in</button>
+        </form>
+
+        <p class="auth__switch muted">New here? <a th:href="@{/register}">Create an account</a></p>
+    </section>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

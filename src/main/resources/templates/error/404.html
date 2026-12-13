@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Page not found', 'error')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="lost">
+    <svg class="lost__digits" data-pixel-text="404" role="img" aria-label="404"></svg>
+
+    <!-- A small mesh with one broken link: this page never reached this node -->
+    <svg class="lost__mesh" viewBox="0 0 320 90" aria-hidden="true">
+        <line class="lost__link" x1="30" y1="45" x2="110" y2="20"></line>
+        <line class="lost__link" x1="110" y1="20" x2="200" y2="62"></line>
+        <line class="lost__link lost__link--broken" x1="200" y1="62" x2="250" y2="40"></line>
+        <line class="lost__link lost__link--broken" x1="268" y1="32" x2="292" y2="22"></line>
+        <rect class="lost__node" x="25" y="40" width="10" height="10"></rect>
+        <rect class="lost__node" x="105" y="15" width="10" height="10"></rect>
+        <rect class="lost__node" x="195" y="57" width="10" height="10"></rect>
+        <rect class="lost__node lost__node--lost" x="287" y="17" width="10" height="10"></rect>
+    </svg>
+
+    <p class="lost__code">ERROR 404</p>
+    <h1 class="lost__title">This page isn't on the mesh.</h1>
+    <p class="muted lost__text">The link may be broken, or this laptop never received it.</p>
+    <a class="btn btn--primary" th:href="@{/}">Back to BondhuNet</a>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

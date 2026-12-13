@@ -1,0 +1,62 @@
+package com.error404.bondhunet.service;
+
+import com.error404.bondhunet.entity.Peer;
+import com.error404.bondhunet.entity.PeerStatus;
+import com.error404.bondhunet.network.HelloPacket;
+import com.error404.bondhunet.repository.PeerRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * Keeps the peers table up to date. Called by the discovery threads:
+ * the MulticastListener thread records HELLOs and the PeerCleaner thread marks silent peers offline.
+ * Each call runs in its own transaction, and node_id is UNIQUE, so the two threads cannot create duplicates.
+ */
+@Service
+public class PeerService {
+
+    private final PeerRepository peerRepository;
+
+    public PeerService(PeerRepository peerRepository) {
+        this.peerRepository = peerRepository;
+    }
+
+    @Transactional
+    public void recordHello(HelloPacket hello, String ipAddress) {
+        Peer peer = peerRepository.findByNodeId(hello.nodeId()).orElseGet(Peer::new);
+        peer.setNodeId(hello.nodeId());
+        peer.setNodeName(trim(hello.nodeName()));
+        peer.setIpAddress(ipAddress);
+        peer.setTcpPort(hello.tcpPort());
+        peer.setLastSeen(LocalDateTime.now());
+        peer.setStatus(PeerStatus.ONLINE);
+        peerRepository.save(peer);
+    }
+
+    /** Marks peers OFFLINE when no HELLO arrived within the timeout. Returns how many changed. */
+    @Transactional
+    public int markStale(long timeoutMs) {
+        LocalDateTime cutoff = LocalDateTime.now().minusNanos(timeoutMs * 1_000_000L);
+        return peerRepository.markStalePeers(cutoff, PeerStatus.ONLINE, PeerStatus.OFFLINE);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Peer> all() {
+        return peerRepository.findAllByOrderByStatusAscNodeNameAsc();
+    }
+
+    @Transactional(readOnly = true)
+    public long onlineCount() {
+        return peerRepository.countByStatus(PeerStatus.ONLINE);
+    }
+
+    private static String trim(String name) {
+        if (name == null || name.isBlank()) {
+            return "Unnamed node";
+        }
+        return name.length() > 50 ? name.substring(0, 50) : name;
+    }
+}
