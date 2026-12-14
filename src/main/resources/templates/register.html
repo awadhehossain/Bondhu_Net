@@ -11,13 +11,23 @@
     <section class="auth__card card">
         <div class="auth__badge"><svg class="pixel-icon" data-pixel="logo" aria-hidden="true"></svg></div>
         <h1 class="auth__title">Join the campus mesh</h1>
-        <p class="auth__subtitle muted">Your account is saved in this laptop's MySQL database.</p>
+        <p class="auth__subtitle muted">Sign up with your university email. We'll send a 6-digit code to confirm it's you.</p>
 
         <form th:action="@{/register}" th:object="${form}" method="post" novalidate>
             <div class="field" th:classappend="${#fields.hasErrors('fullName')} ? 'has-error'">
                 <label for="fullName">Full name</label>
                 <input class="input" id="fullName" type="text" th:field="*{fullName}" autocomplete="name" required>
                 <span class="field-error" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></span>
+            </div>
+
+            <div class="field" th:classappend="${#fields.hasErrors('email')} ? 'has-error'">
+                <label for="email">University email</label>
+                <input class="input" id="email" type="email" th:field="*{email}" autocomplete="email"
+                       th:placeholder="'name@' + ${emailDomain}" required>
+                <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span>
+                <span class="field-hint muted" th:unless="${#fields.hasErrors('email')}">
+                    Only addresses ending in <strong th:text="${emailDomain}">uiu.ac.bd</strong> can sign up.
+                </span>
             </div>
 
             <div class="field" th:classappend="${#fields.hasErrors('studentId')} ? 'has-error'">
@@ -72,7 +82,7 @@
                 </div>
             </div>
 
-            <button class="btn btn--primary btn--block" type="submit">Create account</button>
+            <button class="btn btn--primary btn--block" type="submit">Send verification code</button>
         </form>
 
         <p class="auth__switch muted">Already on BondhuNet? <a th:href="@{/login}">Log in</a></p>

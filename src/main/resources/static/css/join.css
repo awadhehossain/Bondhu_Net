@@ -163,6 +163,47 @@
 .join__back { font-size: 14px; text-decoration: none; }
 .join__back:hover { color: var(--text); }
 
+/* ---------- Verify page (two-step login / sign-up) ---------- */
+.verify__step {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 12px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+.join__card.is-done .verify__dev { display: none; }
+.verify__email { color: var(--text); font-weight: 600; white-space: nowrap; }
+
+.resend {
+  margin-top: 18px;
+  font: 500 13px var(--font);
+  cursor: pointer;
+  transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+.resend:disabled { cursor: default; }
+.resend:not(:disabled) {
+  color: var(--text);
+  border-color: var(--accent);
+  box-shadow: 0 0 16px -8px var(--accent-glow);
+}
+.resend:not(:disabled):hover { background: var(--tile-hover); }
+
+.verify__note { min-height: 18px; margin: 8px 0 0; font-size: 13px; }
+
+.verify__dev {
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px dashed var(--border);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 @media (max-width: 380px) {
   .tiles { --tile-size: 56px; --tile-gap: 10px; }
 }

@@ -1,9 +1,13 @@
 /* =========================================================
-   code-tiles.js - the 6-digit join code (reference video 2)
-   Typing moves to the next tile, pasting fills all six, and a full
-   code is checked with POST /api/channels/join. The tiles then show:
-   checking -> error (red + shake) or success (flip, merge, check mark).
-   Without JavaScript the form still posts to /channels/join.
+   code-tiles.js - the 6-digit code tiles (reference video 2)
+   Used on two pages:
+     - /channels/join -> POST /api/channels/join
+     - /verify        -> POST /api/otp/verify (sign-up and login, step 2)
+   The form's data-endpoint says which one. Typing moves to the next tile,
+   pasting fills all six, and a full code is sent automatically.
+   States: checking -> error (red + shake) or success (flip, merge, check).
+   The server answers { ok, title, subtitle, redirect, message }.
+   Without JavaScript the form still posts normally.
    ========================================================= */
 (function () {
   "use strict";
@@ -12,6 +16,8 @@
   if (!form) return;
   document.documentElement.classList.add("js");
 
+  var endpoint = form.getAttribute("data-endpoint") || "/api/channels/join";
+  var loginUrl = form.getAttribute("data-unauthorized") || "/login";
   var card = document.querySelector("[data-join]");
   var tilesBox = form.querySelector("[data-tiles]");
   var tiles = Array.prototype.slice.call(form.querySelectorAll(".tile"));
@@ -26,7 +32,7 @@
   }
 
   function setStatus(text, isError) {
-    statusEl.textContent = text;
+    statusEl.textContent = text || "";
     statusEl.classList.toggle("is-error", !!isError);
   }
 
@@ -84,35 +90,38 @@
     return new Promise(function (resolve) { window.setTimeout(resolve, ms); });
   }
 
-  function showError(message) {
+  function showError(message, thenGoTo) {
     tilesBox.classList.remove("is-checking");
-    // restart the shake even if the previous attempt was also wrong
     tilesBox.classList.remove("is-error");
-    void tilesBox.offsetWidth;
+    void tilesBox.offsetWidth; // restart the shake
     tilesBox.classList.add("is-error");
-    setStatus(message, true);
+    setStatus(message || "That code didn't match. Try again.", true);
     window.setTimeout(function () {
+      if (thenGoTo) {
+        window.location.href = thenGoTo;
+        return;
+      }
       clearTiles();
       busy = false;
-    }, 900);
+    }, thenGoTo ? 1600 : 900);
   }
 
   function showSuccess(data) {
     tilesBox.classList.remove("is-checking");
     setStatus("", false);
+    card.classList.add("is-done");
     tilesBox.classList.add("is-success");
+    document.dispatchEvent(new CustomEvent("bn:code-success"));
 
     window.setTimeout(function () { tilesBox.classList.add("is-merged"); }, 650);
 
     window.setTimeout(function () {
       card.classList.add("is-swapping");
       window.setTimeout(function () {
-        title.textContent = data.status === "already"
-          ? "You're already in #" + data.channel
-          : "You're in #" + data.channel;
-        subtitle.textContent = "This channel's messages now live on this laptop.";
+        title.textContent = data.title || "Done";
+        subtitle.textContent = data.subtitle || "";
         card.classList.remove("is-swapping");
-        continueBtn.href = data.redirect;
+        continueBtn.href = data.redirect || "/app";
         continueBtn.hidden = false;
         continueBtn.focus();
       }, 200);
@@ -132,7 +141,7 @@
     tilesBox.classList.add("is-checking");
     setStatus("Checking the code…", false);
 
-    var request = fetch("/api/channels/join", {
+    var request = fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ code: value })
@@ -143,7 +152,7 @@
       .then(function (results) {
         var response = results[0];
         if (response.status === 401) {
-          window.location.href = "/login?next=%2Fchannels%2Fjoin";
+          window.location.href = loginUrl;
           return null;
         }
         if (!response.ok) throw new Error("HTTP " + response.status);
@@ -151,10 +160,10 @@
       })
       .then(function (data) {
         if (!data) return;
-        if (data.status === "invalid") {
-          showError(data.message || "That code didn't match. Try again.");
-        } else {
+        if (data.ok) {
           showSuccess(data);
+        } else {
+          showError(data.message, data.redirect);
         }
       })
       .catch(function () {

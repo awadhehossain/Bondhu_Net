@@ -38,6 +38,9 @@
 
 .auth__switch { margin: 20px 0 0; text-align: center; font-size: 14px; }
 
+.field-hint { font-size: 13px; }
+.field-hint strong { color: var(--text); font-weight: 600; }
+
 form .btn--block { margin-top: 8px; height: 50px; }
 
 /* Role picker: three pill options */

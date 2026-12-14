@@ -11,20 +11,20 @@
     <section class="auth__card auth__card--narrow card" th:classappend="${loginError != null} ? 'shake'">
         <div class="auth__badge"><svg class="pixel-icon" data-pixel="logo" aria-hidden="true"></svg></div>
         <h1 class="auth__title">Welcome back</h1>
-        <p class="auth__subtitle muted">Log in to reach your channels on this laptop.</p>
+        <p class="auth__subtitle muted">Step 1 of 2: your email and password. Then we'll email you a 6-digit code.</p>
 
         <div class="alert alert--error" role="alert" th:if="${loginError != null}" th:text="${loginError}">
-            That ID and password don't match.
+            That email and password don't match.
         </div>
 
         <form th:action="@{/login}" th:object="${form}" method="post" novalidate>
             <input type="hidden" name="next" th:value="${next}">
 
-            <div class="field" th:classappend="${#fields.hasErrors('studentId') or loginError != null} ? 'has-error'">
-                <label for="studentId">Student or staff ID</label>
-                <input class="input tabular" id="studentId" type="text" th:field="*{studentId}"
-                       autocomplete="username" autofocus required>
-                <span class="field-error" th:if="${#fields.hasErrors('studentId')}" th:errors="*{studentId}"></span>
+            <div class="field" th:classappend="${#fields.hasErrors('email') or loginError != null} ? 'has-error'">
+                <label for="email">University email</label>
+                <input class="input" id="email" type="email" th:field="*{email}"
+                       autocomplete="username" th:placeholder="'name@' + ${emailDomain}" autofocus required>
+                <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span>
             </div>
 
             <div class="field" th:classappend="${#fields.hasErrors('password') or loginError != null} ? 'has-error'">
@@ -34,7 +34,7 @@
                 <span class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></span>
             </div>
 
-            <button class="btn btn--primary btn--block" type="submit">Log in</button>
+            <button class="btn btn--primary btn--block" type="submit">Continue</button>
         </form>
 
         <p class="auth__switch muted">New here? <a th:href="@{/register}">Create an account</a></p>

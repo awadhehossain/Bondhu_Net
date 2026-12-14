@@ -12,7 +12,8 @@
         <h1 class="join__title" data-join-title id="join-title">Join a private channel</h1>
         <p class="join__subtitle muted" data-join-subtitle>Enter the 6-digit code your CR shared with you.</p>
 
-        <form th:action="@{/channels/join}" method="post" data-join-form autocomplete="off">
+        <form th:action="@{/channels/join}" method="post" autocomplete="off"
+              data-join-form data-endpoint="/api/channels/join" data-unauthorized="/login?next=%2Fchannels%2Fjoin">
             <div class="tiles" role="group" aria-labelledby="join-title" data-tiles
                  th:classappend="${codeError != null} ? 'is-error'">
                 <input class="tile tabular" name="digit" type="text" inputmode="numeric" pattern="[0-9]*"

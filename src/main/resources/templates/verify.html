@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Enter your code', 'join')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="join">
+    <section class="join__card card" data-join>
+        <span class="tag verify__step" th:text="${isRegister} ? 'Step 2 of 2 · Sign up' : 'Step 2 of 2 · Log in'">Step 2 of 2</span>
+        <h1 class="join__title" data-join-title id="verify-title">Check your email</h1>
+        <p class="join__subtitle muted" data-join-subtitle>
+            We sent a 6-digit code to <strong class="verify__email" th:text="${maskedEmail}">a•••n@uiu.ac.bd</strong>
+        </p>
+
+        <form th:action="@{/verify}" method="post" autocomplete="off"
+              data-join-form data-endpoint="/api/otp/verify" data-unauthorized="/login">
+            <div class="tiles" role="group" aria-labelledby="verify-title" data-tiles
+                 th:classappend="${codeError != null} ? 'is-error'">
+                <input class="tile tabular" name="digit" type="text" inputmode="numeric" pattern="[0-9]*"
+                       maxlength="1" autocomplete="one-time-code" aria-label="Digit 1 of 6" required>
+                <input class="tile tabular" name="digit" type="text" inputmode="numeric" pattern="[0-9]*"
+                       maxlength="1" autocomplete="one-time-code" aria-label="Digit 2 of 6" required>
+                <input class="tile tabular" name="digit" type="text" inputmode="numeric" pattern="[0-9]*"
+                       maxlength="1" autocomplete="one-time-code" aria-label="Digit 3 of 6" required>
+                <input class="tile tabular" name="digit" type="text" inputmode="numeric" pattern="[0-9]*"
+                       maxlength="1" autocomplete="one-time-code" aria-label="Digit 4 of 6" required>
+                <input class="tile tabular" name="digit" type="text" inputmode="numeric" pattern="[0-9]*"
+                       maxlength="1" autocomplete="one-time-code" aria-label="Digit 5 of 6" required>
+                <input class="tile tabular" name="digit" type="text" inputmode="numeric" pattern="[0-9]*"
+                       maxlength="1" autocomplete="one-time-code" aria-label="Digit 6 of 6" required>
+
+                <svg class="tiles__check" viewBox="0 0 100 100" aria-hidden="true">
+                    <circle class="tiles__check-ring" cx="50" cy="50" r="28"></circle>
+                    <path class="tiles__check-mark" d="M37 51 L46.5 60.5 L64 42"></path>
+                </svg>
+            </div>
+
+            <p class="join__status" role="status" aria-live="polite" data-join-status
+               th:classappend="${codeError != null} ? 'is-error'"
+               th:text="${codeError}"></p>
+
+            <button class="btn btn--primary btn--block join__submit" type="submit">Verify</button>
+            <a class="btn btn--primary join__continue" href="/app" data-join-continue hidden>Continue</a>
+        </form>
+
+        <!-- "Resend code in 0:29" pill from the reference video -->
+        <button type="button" class="ring-pill resend" data-resend th:attr="data-seconds=${resendIn}" disabled>
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+                <circle class="ring-track" cx="10" cy="10" r="8"></circle>
+                <circle class="ring-value" cx="10" cy="10" r="8" stroke-dasharray="50.27" stroke-dashoffset="0"></circle>
+            </svg>
+            <span data-resend-label>Resend code</span>
+        </button>
+        <p class="verify__note muted" role="status" aria-live="polite" data-resend-status></p>
+
+        <p class="verify__dev" th:unless="${mailEnabled}">
+            Email is off on this laptop (dev mode), so the code is printed in the app's console.
+        </p>
+    </section>
+
+    <a class="join__back muted" th:href="${isRegister} ? @{/register} : @{/login}"
+       th:text="${isRegister} ? '← Use a different email' : '← Back to login'">← Back</a>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script th:src="@{/js/code-tiles.js}"></script>
+<script th:src="@{/js/otp-resend.js}"></script>
+</body>
+</html>
