@@ -31,8 +31,6 @@
     </a>
     <div class="topbar__spacer"></div>
     <nav class="topbar__nav" aria-label="Main">
-        <th:block th:replace="~{fragments/layout :: themeSwitch('small')}"></th:block>
-
         <th:block th:if="${currentUser == null}">
             <a class="btn btn--ghost btn--small hide-sm" th:href="@{/login}">Log in</a>
             <a class="btn btn--primary btn--small" th:href="@{/register}">Create account</a>
@@ -46,6 +44,9 @@
                 <button class="btn btn--ghost btn--small" type="submit">Log out</button>
             </form>
         </div>
+
+        <!-- The only day/night switch: always in the top-right corner -->
+        <th:block th:replace="~{fragments/layout :: themeSwitch('small')}"></th:block>
     </nav>
 </header>
 

@@ -29,10 +29,6 @@
                 <a class="btn btn--ghost" th:if="${currentUser == null}" th:href="@{/login}">Log in</a>
             </div>
 
-            <div class="hero__switch">
-                <th:block th:replace="~{fragments/layout :: themeSwitch('large')}"></th:block>
-                <span class="muted">Day or night, your choice is saved to MySQL.</span>
-            </div>
         </div>
     </section>
 
