@@ -10,9 +10,9 @@
 <main class="join">
     <section class="join__card card" data-join>
         <span class="tag verify__step" th:text="${isRegister} ? 'Step 2 of 2 · Sign up' : 'Step 2 of 2 · Log in'">Step 2 of 2</span>
-        <h1 class="join__title" data-join-title id="verify-title">Check your email</h1>
+        <h1 class="join__title" data-join-title id="verify-title">Check your phone</h1>
         <p class="join__subtitle muted" data-join-subtitle>
-            We sent a 6-digit code to <strong class="verify__email" th:text="${maskedEmail}">a•••n@uiu.ac.bd</strong>
+            We sent a 6-digit code by SMS to <strong class="verify__email" th:text="${maskedPhone}">017•••••678</strong>
         </p>
 
         <form th:action="@{/verify}" method="post" autocomplete="off"
@@ -56,13 +56,13 @@
         </button>
         <p class="verify__note muted" role="status" aria-live="polite" data-resend-status></p>
 
-        <p class="verify__dev" th:unless="${mailEnabled}">
-            Email is off on this laptop (dev mode), so the code is printed in the app's console.
+        <p class="verify__dev" th:unless="${smsEnabled}">
+            SMS is off on this laptop (dev mode), so the code is printed in the app's console.
         </p>
     </section>
 
     <a class="join__back muted" th:href="${isRegister} ? @{/register} : @{/login}"
-       th:text="${isRegister} ? '← Use a different email' : '← Back to login'">← Back</a>
+       th:text="${isRegister} ? '← Change my details' : '← Back to login'">← Back</a>
 </main>
 
 <th:block th:replace="~{fragments/layout :: scripts}"></th:block>

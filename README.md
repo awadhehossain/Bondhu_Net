@@ -7,8 +7,12 @@ Phase 1 proves the **frontend ↔ Spring Boot ↔ MySQL** connection and shows t
 It also includes the stretch goal: **real UDP peer discovery on three threads**.
 
 **Sign-up and login use two-step verification.** Only university emails (`…@uiu.ac.bd`, including
-subdomains such as `bscse.uiu.ac.bd`) can register. Sign-up and every login send a **6-digit code**
-by email, typed into the animated code tiles.
+subdomains such as `bscse.uiu.ac.bd`) can register, and every account has a mobile number.
+Sign-up and every login send a **6-digit code by SMS** to that phone, typed into the animated code tiles.
+
+**Why SMS and not email?** BondhuNet is built for internet shutdowns. With no internet, an email
+code can't arrive, but SMS still travels over the mobile network. The laptop sends the SMS through an
+Android phone on the same Wi-Fi (its SIM card does the sending), so no internet is needed at all.
 
 ---
 
@@ -23,12 +27,27 @@ by email, typed into the animated code tiles.
 4. Run `BondhuNetApplication` (or `mvn spring-boot:run` in a terminal).
 5. Open **http://localhost:8080**
 
-**Email codes:** by default email is **off (dev mode)**: each 6-digit code is printed in the IntelliJ
-console (look for `[DEV MODE]`). To send real emails, set `bondhunet.mail.enabled=true` and fill in the
-`spring.mail.*` lines in `application.properties`. For Gmail, use an **App password** (Google Account →
-Security → 2-Step Verification → App passwords), not your normal password.
+**SMS codes:** by default SMS is **off (dev mode)**: each 6-digit code is printed in the IntelliJ
+console (look for `[DEV MODE]`). To send real SMS during a shutdown, use an Android phone as the gateway:
 
-> **Updating from the first Phase 1 version?** The `users` table now needs an `email` column.
+1. On an Android phone with a SIM card, install **SMS Gateway for Android**
+   (https://github.com/capcom6/android-sms-gateway, free and open source).
+2. Connect the phone to the **same Wi-Fi or hotspot** as the laptop. Open the app and turn **Local Server** on.
+3. The app shows an address (like `http://192.168.0.50:8080`), a username and a password.
+4. In `application.properties` set:
+   ```
+   bondhunet.sms.mode=android-gateway
+   bondhunet.sms.gateway-url=http://192.168.0.50:8080/message
+   bondhunet.sms.gateway-username=sms
+   bondhunet.sms.gateway-password=the-password-from-the-app
+   ```
+5. Restart the app. Codes now arrive as normal SMS from that phone's number (normal SMS charges apply).
+
+When the internet is available you can instead use an online SMS provider: set `bondhunet.sms.mode=http-get`
+and put the provider's URL in `bondhunet.sms.http-url`, with `{phone}` and `{message}` where the number and
+the text go.
+
+> **Updating from an earlier version?** The `users` table now needs `email` and `phone` columns.
 > Drop the `bondhunet` database once in phpMyAdmin; it is recreated on the next start.
 
 You don't create the database or tables yourself. `createDatabaseIfNotExist=true` makes the
@@ -41,8 +60,8 @@ You don't create the database or tables yourself. `createDatabaseIfNotExist=true
 | Teacher | `teacher.demo@uiu.ac.bd` | `teacher123` |
 | Class representative | `cr.demo@uiu.ac.bd` | `cr123456` |
 
-These demo addresses don't have real inboxes: log in with them while email is off, and copy the
-code from the console.
+The demo accounts have fake phone numbers (`+8801000000001`, `+8801000000002`; "010" is not a real
+operator), so log in with them while SMS is in dev mode and copy the code from the console.
 
 Private channel **#batch-chat** join code: **`404404`**
 
@@ -52,9 +71,10 @@ Private channel **#batch-chat** join code: **`404404`**
 
 - [ ] App starts with no errors → tables appear in phpMyAdmin under `bondhunet`
 - [ ] **Register** with a non-university email → refused ("Use your university email…")
-- [ ] **Register** with a UIU email → code sent → a row appears in `otp_codes` (only a hash, never the code)
+- [ ] **Register** with a wrong mobile number (e.g. `12345`) → refused ("Enter a Bangladeshi mobile number…")
+- [ ] **Register** with a UIU email and your mobile → code sent by SMS → a row appears in `otp_codes` (only a hash, never the code)
 - [ ] Enter a **wrong code** → red tiles + shake; the right code → green merge, then a new row in `users`
-- [ ] **Log in** → email + password, then the 6-digit code → dashboard (two-step verification)
+- [ ] **Log in** → email + password, then the 6-digit SMS code → dashboard (two-step verification)
 - [ ] **Resend code** unlocks after 30 s; 5 wrong tries lock the code; codes expire after 5 minutes
 - [ ] **Log out** → `/app` redirects to `/login`
 - [ ] **Post a message** → a new row in `messages` (with `message_uuid` and `lamport_clock`) and it appears in the feed
@@ -67,8 +87,9 @@ Private channel **#batch-chat** join code: **`404404`**
 
 1. Landing page: point out the live numbers ("these counts come straight from MySQL") and flip the
    pixel day/night switch.
-2. Register with a Gmail address (refused), then with a UIU email → the code arrives (or appears in the
-   console) → type it → show the new rows in `users` and `otp_codes` in phpMyAdmin.
+2. Register with a Gmail address (refused), then with a UIU email and your mobile → the SMS arrives (or the
+   code appears in the console) → type it → show the new rows in `users` and `otp_codes` in phpMyAdmin.
+   Point out that the SMS came through the Android phone on the local Wi-Fi: no internet involved.
 3. Post "Hello from Phase 1" → refresh phpMyAdmin → show the row in `messages`.
 4. Join #batch-chat: type a wrong code first (red shake), then `404404` (green merge).
 5. Network panel: start a second node (section 4) → it appears; stop it → offline after 15 s.
@@ -97,7 +118,9 @@ IP address in advance, and no central server.
 - `LamportClock` uses an `AtomicLong`, so `tick()` is safe from many request threads at once.
 
 **Two-step verification (threads + database):**
-- `MailService` sends emails on its own thread pool (`bn-mail-1`, `bn-mail-2`), so the page never waits for the SMTP server.
+- `SmsService` sends each SMS on its own thread pool (`bn-sms-1`, `bn-sms-2`), so the page never waits for the
+  gateway. In `android-gateway` mode it calls the phone's local HTTP API (`POST /message`, basic auth) over the Wi-Fi:
+  client-server networking with no internet.
 - `OtpService` stores only a BCrypt hash of each code in `otp_codes`, with an expiry time and an attempt counter.
 - Checking a code locks its row (`SELECT … FOR UPDATE`, via `@Lock(PESSIMISTIC_WRITE)`), so two requests at the same moment can't both use one code.
 - Until the code is right, sign-up data waits in the HTTP session; nothing is written to `users`.
@@ -129,8 +152,8 @@ On **two real laptops**: connect both to the same Wi-Fi or phone hotspot and run
 |---|---|
 | `Access denied for user 'root'` | Set your MySQL password in `application.properties` |
 | `Communications link failure` | MySQL isn't running — start it in XAMPP |
-| No email arrives | Email is off by default: the code is in the console (`[DEV MODE]`). With Gmail, check the App password and the spam folder |
-| `Unknown column 'email'` or startup errors about `users` | Drop the `bondhunet` database once; it's recreated with the new columns |
+| No SMS arrives | SMS is off by default: the code is in the console (`[DEV MODE]`). With the Android gateway, check that the phone is on the same Wi-Fi, Local Server is on, the address/password match, and the SIM has SMS balance. Errors appear in the console as `SMS gateway answered HTTP …` |
+| `Unknown column 'phone'` or startup errors about `users` | Drop the `bondhunet` database once; it's recreated with the new columns |
 | `Port 8080 already in use` | Change `server.port` or stop the other app |
 | Network panel says *Unavailable* | Another program uses UDP 4446, or the network blocks multicast. The rest of the app still works |
 | Other laptop never appears | Allow Java through Windows Firewall (Private networks). University Wi-Fi often blocks multicast, so use your own hotspot. To pick the adapter, set `bondhunet.udp.network-interface` |
@@ -141,9 +164,9 @@ On **two real laptops**: connect both to the same Wi-Fi or phone hotspot and run
 
 ```
 src/main/java/com/error404/bondhunet
-├── config/        WebConfig, AuthInterceptor, ViewModelInterceptor, NetworkProperties, AuthProperties
+├── config/        WebConfig, AuthInterceptor, ViewModelInterceptor, NetworkProperties, AuthProperties, SmsProperties
 ├── controller/    Home, Auth (sign-up, login, /verify), App (dashboard), Channel (join), Api (JSON)
-├── service/       User, AuthFlow (two-step), Otp, Mail, Channel, Message, Peer, Stats, Theme
+├── service/       User, AuthFlow (two-step), Otp, Sms, PhoneNumbers, Channel, Message, Peer, Stats, Theme
 ├── repository/    Spring Data JPA repositories
 ├── entity/        User, OtpCode, Channel, ChannelMember, Message, Peer, SyncLog (+ enums)
 ├── dto/           form objects with validation, JSON records

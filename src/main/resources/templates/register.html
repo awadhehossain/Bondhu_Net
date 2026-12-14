@@ -11,7 +11,7 @@
     <section class="auth__card card">
         <div class="auth__badge"><svg class="pixel-icon" data-pixel="logo" aria-hidden="true"></svg></div>
         <h1 class="auth__title">Join the campus mesh</h1>
-        <p class="auth__subtitle muted">Sign up with your university email. We'll send a 6-digit code to confirm it's you.</p>
+        <p class="auth__subtitle muted">Sign up with your university email and mobile number. We'll text a 6-digit code to your phone to confirm it's you.</p>
 
         <form th:action="@{/register}" th:object="${form}" method="post" novalidate>
             <div class="field" th:classappend="${#fields.hasErrors('fullName')} ? 'has-error'">
@@ -27,6 +27,16 @@
                 <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span>
                 <span class="field-hint muted" th:unless="${#fields.hasErrors('email')}">
                     Only addresses ending in <strong th:text="${emailDomain}">uiu.ac.bd</strong> can sign up.
+                </span>
+            </div>
+
+            <div class="field" th:classappend="${#fields.hasErrors('phone')} ? 'has-error'">
+                <label for="phone">Mobile number</label>
+                <input class="input tabular" id="phone" type="tel" inputmode="tel" th:field="*{phone}"
+                       autocomplete="tel" placeholder="01712345678" required>
+                <span class="field-error" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></span>
+                <span class="field-hint muted" th:unless="${#fields.hasErrors('phone')}">
+                    Your codes arrive here by SMS, so they reach you even when the internet is down.
                 </span>
             </div>
 
@@ -82,7 +92,7 @@
                 </div>
             </div>
 
-            <button class="btn btn--primary btn--block" type="submit">Send verification code</button>
+            <button class="btn btn--primary btn--block" type="submit">Send code by SMS</button>
         </form>
 
         <p class="auth__switch muted">Already on BondhuNet? <a th:href="@{/login}">Log in</a></p>

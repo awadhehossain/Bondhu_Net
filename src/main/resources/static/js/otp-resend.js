@@ -1,7 +1,7 @@
 /* =========================================================
    otp-resend.js - the "Resend code in 0:29" pill (reference video 2)
    The ring empties as the 30-second cooldown runs out. Then the pill
-   becomes a button: POST /api/otp/resend emails a new 6-digit code.
+   becomes a button: POST /api/otp/resend texts a new 6-digit code by SMS.
    ========================================================= */
 (function () {
   "use strict";
