@@ -1,11 +1,15 @@
 package com.error404.bondhunet.controller;
 
-import com.error404.bondhunet.config.SessionKeys;
+import com.error404.bondhunet.config.AuthProperties;
 import com.error404.bondhunet.dto.LoginForm;
+import com.error404.bondhunet.dto.PendingAuth;
 import com.error404.bondhunet.dto.RegisterForm;
 import com.error404.bondhunet.entity.Role;
 import com.error404.bondhunet.entity.Theme;
 import com.error404.bondhunet.entity.User;
+import com.error404.bondhunet.service.AuthFlowService;
+import com.error404.bondhunet.service.AuthFlowService.VerifyOutcome;
+import com.error404.bondhunet.service.MailService;
 import com.error404.bondhunet.service.ThemeService;
 import com.error404.bondhunet.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,6 +27,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Sign-up and login with two-step verification:
+ * form (step 1) -> 6-digit code sent to the university email -> /verify (step 2).
+ */
 @Controller
 public class AuthController {
 
@@ -31,10 +39,17 @@ public class AuthController {
 
     private final UserService userService;
     private final ThemeService themeService;
+    private final AuthFlowService authFlow;
+    private final MailService mailService;
+    private final AuthProperties authProps;
 
-    public AuthController(UserService userService, ThemeService themeService) {
+    public AuthController(UserService userService, ThemeService themeService, AuthFlowService authFlow,
+                          MailService mailService, AuthProperties authProps) {
         this.userService = userService;
         this.themeService = themeService;
+        this.authFlow = authFlow;
+        this.mailService = mailService;
+        this.authProps = authProps;
     }
 
     @ModelAttribute("departments")
@@ -47,7 +62,12 @@ public class AuthController {
         return Role.values();
     }
 
-    // ---------- Register ----------
+    @ModelAttribute("emailDomain")
+    public String emailDomain() {
+        return authProps.emailDomain();
+    }
+
+    // ---------- Sign-up, step 1 ----------
 
     @GetMapping("/register")
     public String registerPage(Model model) {
@@ -57,9 +77,17 @@ public class AuthController {
 
     @PostMapping("/register")
     public String register(@Valid @ModelAttribute("form") RegisterForm form, BindingResult errors,
-                           HttpServletRequest request, HttpServletResponse response) {
+                           HttpServletRequest request) {
         if (form.getPassword() != null && !form.getPassword().equals(form.getConfirmPassword())) {
             errors.rejectValue("confirmPassword", "mismatch", "The two passwords don't match.");
+        }
+        if (!errors.hasFieldErrors("email")) {
+            if (!authProps.isUniversityEmail(form.getEmail())) {
+                errors.rejectValue("email", "domain",
+                        "Use your university email (ending in " + authProps.emailDomain() + ").");
+            } else if (userService.emailTaken(form.getEmail())) {
+                errors.rejectValue("email", "taken", "This email already has an account. Try logging in.");
+            }
         }
         if (!errors.hasFieldErrors("studentId") && userService.studentIdTaken(form.getStudentId())) {
             errors.rejectValue("studentId", "taken", "This ID already has an account. Try logging in.");
@@ -71,14 +99,13 @@ public class AuthController {
             return "register";
         }
 
-        // Keep the theme the visitor already picked on the landing page.
+        // Keep the theme the visitor already picked with the switch.
         Theme theme = themeService.resolve(null, request);
-        User user = userService.register(form, theme);
-        startSession(request, user);
-        return "redirect:/app?welcome";
+        authFlow.startRegistration(form, theme, request.getSession(true));
+        return "redirect:/verify";
     }
 
-    // ---------- Login / logout ----------
+    // ---------- Login, step 1 ----------
 
     @GetMapping("/login")
     public String loginPage(@RequestParam(required = false) String next, Model model) {
@@ -90,20 +117,52 @@ public class AuthController {
     @PostMapping("/login")
     public String login(@Valid @ModelAttribute("form") LoginForm form, BindingResult errors,
                         @RequestParam(required = false) String next, Model model,
-                        HttpServletRequest request, HttpServletResponse response) {
+                        HttpServletRequest request) {
         model.addAttribute("next", safeNext(next));
         if (errors.hasErrors()) {
             return "login";
         }
-        Optional<User> user = userService.authenticate(form.getStudentId(), form.getPassword());
+        Optional<User> user = userService.authenticate(form.getEmail(), form.getPassword());
         if (user.isEmpty()) {
-            model.addAttribute("loginError", "That ID and password don't match. Try again.");
+            model.addAttribute("loginError", "That email and password don't match. Try again.");
             return "login";
         }
-        startSession(request, user.get());
-        themeService.writeCookie(user.get().getTheme(), response);
-        String target = safeNext(next);
-        return "redirect:" + (target.isEmpty() ? "/app" : target);
+        authFlow.startLogin(user.get(), safeNext(next), request.getSession(true));
+        return "redirect:/verify";
+    }
+
+    // ---------- Step 2: the 6-digit code ----------
+
+    @GetMapping("/verify")
+    public String verifyPage(HttpServletRequest request, Model model) {
+        Optional<PendingAuth> pending = authFlow.pending(request.getSession(false));
+        if (pending.isEmpty()) {
+            return "redirect:/login";
+        }
+        addVerifyModel(pending.get(), model);
+        return "verify";
+    }
+
+    /** Plain-HTML fallback; with JavaScript on, the tiles call POST /api/otp/verify instead. */
+    @PostMapping("/verify")
+    public String verify(@RequestParam(name = "digit", required = false) String[] digits,
+                         HttpServletRequest request, HttpServletResponse response, Model model) {
+        String code = digits == null ? "" : String.join("", digits).replaceAll("\\s", "");
+        VerifyOutcome outcome = authFlow.verify(request, code);
+        if (outcome.ok()) {
+            themeService.writeCookie(outcome.theme(), response);
+            return "redirect:" + outcome.redirect();
+        }
+        if (outcome.redirect() != null) {
+            return "redirect:" + outcome.redirect();
+        }
+        Optional<PendingAuth> pending = authFlow.pending(request.getSession(false));
+        if (pending.isEmpty()) {
+            return "redirect:/login";
+        }
+        addVerifyModel(pending.get(), model);
+        model.addAttribute("codeError", outcome.message());
+        return "verify";
     }
 
     @PostMapping("/logout")
@@ -115,10 +174,11 @@ public class AuthController {
         return "redirect:/";
     }
 
-    private static void startSession(HttpServletRequest request, User user) {
-        HttpSession session = request.getSession(true);
-        request.changeSessionId(); // stops session-fixation attacks
-        session.setAttribute(SessionKeys.USER_ID, user.getId());
+    private void addVerifyModel(PendingAuth pending, Model model) {
+        model.addAttribute("maskedEmail", AuthFlowService.maskEmail(pending.email()));
+        model.addAttribute("isRegister", pending.isRegister());
+        model.addAttribute("resendIn", authFlow.secondsUntilResend(pending));
+        model.addAttribute("mailEnabled", mailService.isEnabled());
     }
 
     /** Only allow redirects inside this site, e.g. "/app?channel=general". */

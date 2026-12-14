@@ -8,6 +8,7 @@ USE bondhunet;
 CREATE TABLE users (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   student_id VARCHAR(20) NOT NULL UNIQUE,
+  email VARCHAR(150) NOT NULL UNIQUE,          -- university email, verified with a 6-digit code
   full_name VARCHAR(100) NOT NULL,
   department VARCHAR(50),
   batch VARCHAR(10),
@@ -15,6 +16,19 @@ CREATE TABLE users (
   password_hash VARCHAR(100) NOT NULL,
   theme ENUM('DARK','LIGHT') NOT NULL DEFAULT 'DARK',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Two-step verification codes. Only a BCrypt hash is stored, never the code itself.
+CREATE TABLE otp_codes (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  email VARCHAR(150) NOT NULL,
+  purpose ENUM('REGISTER','LOGIN') NOT NULL,
+  code_hash VARCHAR(100) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  attempts INT NOT NULL DEFAULT 0,
+  consumed BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at DATETIME NOT NULL,
+  INDEX idx_otp_email_purpose (email, purpose)
 );
 
 CREATE TABLE channels (

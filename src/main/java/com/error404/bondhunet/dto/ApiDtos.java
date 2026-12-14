@@ -19,11 +19,28 @@ public final class ApiDtos {
     public record ThemeResponse(String theme) {
     }
 
-    public record JoinRequest(String code) {
+    /** A 6-digit code typed into the tiles (join a channel, or verify sign-up / login). */
+    public record CodeRequest(String code) {
     }
 
-    /** status is "joined", "already" or "invalid". */
-    public record JoinResponse(String status, String channel, String redirect, String message) {
+    /**
+     * Answer for the code tiles. ok = true plays the success animation with title and subtitle,
+     * then "Continue" goes to redirect. ok = false shows message in red (or goes to redirect if set).
+     */
+    public record CodeResponse(boolean ok, String status, String title, String subtitle,
+                               String redirect, String message) {
+
+        public static CodeResponse success(String status, String title, String subtitle, String redirect) {
+            return new CodeResponse(true, status, title, subtitle, redirect, null);
+        }
+
+        public static CodeResponse failure(String status, String message, String redirect) {
+            return new CodeResponse(false, status, null, null, redirect, message);
+        }
+    }
+
+    /** status is "sent", "wait" or "no_session". */
+    public record ResendResponse(String status, long retryInSeconds, String message) {
     }
 
     public record StatsResponse(long users, long messages, long channels, long peersOnline) {

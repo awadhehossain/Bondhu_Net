@@ -1,6 +1,7 @@
 package com.error404.bondhunet.dto;
 
 import com.error404.bondhunet.entity.Role;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -11,6 +12,12 @@ public class RegisterForm {
     @NotBlank(message = "Please enter your full name.")
     @Size(min = 2, max = 100, message = "Name must be 2 to 100 characters.")
     private String fullName;
+
+    /** Must be a university address; the domain is checked in AuthController. */
+    @NotBlank(message = "Please enter your university email.")
+    @Email(message = "That doesn't look like an email address.")
+    @Size(max = 150, message = "Email can be up to 150 characters.")
+    private String email;
 
     @NotBlank(message = "Please enter your student or staff ID.")
     @Pattern(regexp = "^[A-Za-z0-9-]{3,20}$",
@@ -36,6 +43,9 @@ public class RegisterForm {
 
     public String getFullName() { return fullName; }
     public void setFullName(String fullName) { this.fullName = fullName; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
 
     public String getStudentId() { return studentId; }
     public void setStudentId(String studentId) { this.studentId = studentId; }

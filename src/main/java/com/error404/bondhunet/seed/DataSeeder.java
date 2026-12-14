@@ -44,9 +44,11 @@ public class DataSeeder implements CommandLineRunner {
         }
 
         User teacher = userRepository.findByStudentId("T1001").orElseGet(() ->
-                userService.create("T1001", "Demo Teacher", "CSE", "00", Role.TEACHER, "teacher123"));
+                userService.create("T1001", "teacher.demo@uiu.ac.bd", "Demo Teacher", "CSE", "00",
+                        Role.TEACHER, "teacher123"));
         User cr = userRepository.findByStudentId("011221001").orElseGet(() ->
-                userService.create("011221001", "Demo CR", "CSE", "221", Role.CR, "cr123456"));
+                userService.create("011221001", "cr.demo@uiu.ac.bd", "Demo CR", "CSE", "221",
+                        Role.CR, "cr123456"));
 
         Channel general = channelService.create("general",
                 "Everyone on this campus mesh", false, null, teacher);
@@ -65,7 +67,8 @@ public class DataSeeder implements CommandLineRunner {
         messageService.post(cr, batch.getId(),
                 "Welcome to the private batch chat. You got in with the join code.");
 
-        log.info("Demo data created. Logins: T1001 / teacher123 (teacher), 011221001 / cr123456 (CR). "
-                + "Private channel join code: {}", DEMO_JOIN_CODE);
+        log.info("Demo data created. Logins: teacher.demo@uiu.ac.bd / teacher123 (teacher), "
+                + "cr.demo@uiu.ac.bd / cr123456 (CR). Their login codes appear in this console "
+                + "while email is off. Private channel join code: {}", DEMO_JOIN_CODE);
     }
 }

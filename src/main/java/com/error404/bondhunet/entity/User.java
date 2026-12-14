@@ -23,6 +23,10 @@ public class User {
     @Column(name = "student_id", nullable = false, unique = true, length = 20)
     private String studentId;
 
+    /** University email, verified with a 6-digit code before the account is created. */
+    @Column(nullable = false, unique = true, length = 150)
+    private String email;
+
     @Column(name = "full_name", nullable = false, length = 100)
     private String fullName;
 
@@ -53,6 +57,14 @@ public class User {
         }
     }
 
+    /** First name only, e.g. "Awadhe Hossain" -> "Awadhe". */
+    public String getFirstName() {
+        if (fullName == null || fullName.isBlank()) {
+            return "";
+        }
+        return fullName.trim().split("\\s+")[0];
+    }
+
     /** Two-letter initials for the avatar, e.g. "Awadhe Hossain" -> "AH". */
     public String getInitials() {
         if (fullName == null || fullName.isBlank()) {
@@ -69,6 +81,9 @@ public class User {
 
     public String getStudentId() { return studentId; }
     public void setStudentId(String studentId) { this.studentId = studentId; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
 
     public String getFullName() { return fullName; }
     public void setFullName(String fullName) { this.fullName = fullName; }

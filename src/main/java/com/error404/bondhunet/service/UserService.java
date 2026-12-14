@@ -1,6 +1,7 @@
 package com.error404.bondhunet.service;
 
-import com.error404.bondhunet.dto.RegisterForm;
+import com.error404.bondhunet.dto.PendingAuth;
+import com.error404.bondhunet.entity.Role;
 import com.error404.bondhunet.entity.Theme;
 import com.error404.bondhunet.entity.User;
 import com.error404.bondhunet.repository.UserRepository;
@@ -8,6 +9,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -20,6 +22,11 @@ public class UserService {
         this.userRepository = userRepository;
     }
 
+    /** Emails are stored trimmed and in lower case, so "Name@UIU.ac.bd" and "name@uiu.ac.bd" match. */
+    public static String normalizeEmail(String email) {
+        return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+    }
+
     @Transactional(readOnly = true)
     public Optional<User> findById(Long id) {
         return userRepository.findById(id);
@@ -30,26 +37,37 @@ public class UserService {
         return userRepository.existsByStudentId(studentId.trim());
     }
 
-    /** Saves a new user. The password is stored only as a BCrypt hash. */
+    @Transactional(readOnly = true)
+    public boolean emailTaken(String email) {
+        return userRepository.existsByEmail(normalizeEmail(email));
+    }
+
+    public String hashPassword(String rawPassword) {
+        return passwordEncoder.encode(rawPassword);
+    }
+
+    /** Step 2 of sign-up: the code was right, so the account is finally saved. */
     @Transactional
-    public User register(RegisterForm form, Theme theme) {
+    public User createVerified(PendingAuth pending) {
         User user = new User();
-        user.setStudentId(form.getStudentId().trim());
-        user.setFullName(form.getFullName().trim());
-        user.setDepartment(form.getDepartment());
-        user.setBatch(form.getBatch().trim());
-        user.setRole(form.getRole());
-        user.setPasswordHash(passwordEncoder.encode(form.getPassword()));
-        user.setTheme(theme);
+        user.setStudentId(pending.studentId());
+        user.setEmail(pending.email());
+        user.setFullName(pending.fullName());
+        user.setDepartment(pending.department());
+        user.setBatch(pending.batch());
+        user.setRole(pending.role());
+        user.setPasswordHash(pending.passwordHash());
+        user.setTheme(pending.theme() == null ? Theme.DARK : pending.theme());
         return userRepository.save(user);
     }
 
     /** Creates a user directly (used by the demo data seeder). */
     @Transactional
-    public User create(String studentId, String fullName, String department, String batch,
-                       com.error404.bondhunet.entity.Role role, String rawPassword) {
+    public User create(String studentId, String email, String fullName, String department, String batch,
+                       Role role, String rawPassword) {
         User user = new User();
         user.setStudentId(studentId);
+        user.setEmail(normalizeEmail(email));
         user.setFullName(fullName);
         user.setDepartment(department);
         user.setBatch(batch);
@@ -58,12 +76,13 @@ public class UserService {
         return userRepository.save(user);
     }
 
+    /** Step 1 of login: email and password. A code is still needed before the session starts. */
     @Transactional(readOnly = true)
-    public Optional<User> authenticate(String studentId, String rawPassword) {
-        if (studentId == null || rawPassword == null) {
+    public Optional<User> authenticate(String email, String rawPassword) {
+        if (email == null || rawPassword == null) {
             return Optional.empty();
         }
-        return userRepository.findByStudentId(studentId.trim())
+        return userRepository.findByEmail(normalizeEmail(email))
                 .filter(user -> passwordEncoder.matches(rawPassword, user.getPasswordHash()));
     }
 
