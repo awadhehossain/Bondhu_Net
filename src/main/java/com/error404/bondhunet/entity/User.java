@@ -27,6 +27,10 @@ public class User {
     @Column(nullable = false, unique = true, length = 150)
     private String email;
 
+    /** Mobile number as +8801XXXXXXXXX. The 6-digit codes are sent here by SMS. */
+    @Column(nullable = false, unique = true, length = 20)
+    private String phone;
+
     @Column(name = "full_name", nullable = false, length = 100)
     private String fullName;
 
@@ -84,6 +88,9 @@ public class User {
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
+
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
 
     public String getFullName() { return fullName; }
     public void setFullName(String fullName) { this.fullName = fullName; }

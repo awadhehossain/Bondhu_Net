@@ -42,6 +42,12 @@ public class UserService {
         return userRepository.existsByEmail(normalizeEmail(email));
     }
 
+    /** phone must already be normalized (+8801XXXXXXXXX). */
+    @Transactional(readOnly = true)
+    public boolean phoneTaken(String phone) {
+        return phone != null && userRepository.existsByPhone(phone);
+    }
+
     public String hashPassword(String rawPassword) {
         return passwordEncoder.encode(rawPassword);
     }
@@ -52,6 +58,7 @@ public class UserService {
         User user = new User();
         user.setStudentId(pending.studentId());
         user.setEmail(pending.email());
+        user.setPhone(pending.phone());
         user.setFullName(pending.fullName());
         user.setDepartment(pending.department());
         user.setBatch(pending.batch());
@@ -63,11 +70,12 @@ public class UserService {
 
     /** Creates a user directly (used by the demo data seeder). */
     @Transactional
-    public User create(String studentId, String email, String fullName, String department, String batch,
-                       Role role, String rawPassword) {
+    public User create(String studentId, String email, String phone, String fullName, String department,
+                       String batch, Role role, String rawPassword) {
         User user = new User();
         user.setStudentId(studentId);
         user.setEmail(normalizeEmail(email));
+        user.setPhone(phone);
         user.setFullName(fullName);
         user.setDepartment(department);
         user.setBatch(batch);

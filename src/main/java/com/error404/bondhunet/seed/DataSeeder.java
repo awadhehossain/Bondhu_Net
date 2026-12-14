@@ -24,6 +24,10 @@ public class DataSeeder implements CommandLineRunner {
 
     public static final String DEMO_JOIN_CODE = "404404";
 
+    /* "010" is not a real operator prefix in Bangladesh, so a demo code is never texted to a real person. */
+    private static final String DEMO_PHONE_TEACHER = "+8801000000001";
+    private static final String DEMO_PHONE_CR = "+8801000000002";
+
     private final ChannelService channelService;
     private final UserService userService;
     private final UserRepository userRepository;
@@ -44,11 +48,11 @@ public class DataSeeder implements CommandLineRunner {
         }
 
         User teacher = userRepository.findByStudentId("T1001").orElseGet(() ->
-                userService.create("T1001", "teacher.demo@uiu.ac.bd", "Demo Teacher", "CSE", "00",
-                        Role.TEACHER, "teacher123"));
+                userService.create("T1001", "teacher.demo@uiu.ac.bd", DEMO_PHONE_TEACHER, "Demo Teacher",
+                        "CSE", "00", Role.TEACHER, "teacher123"));
         User cr = userRepository.findByStudentId("011221001").orElseGet(() ->
-                userService.create("011221001", "cr.demo@uiu.ac.bd", "Demo CR", "CSE", "221",
-                        Role.CR, "cr123456"));
+                userService.create("011221001", "cr.demo@uiu.ac.bd", DEMO_PHONE_CR, "Demo CR",
+                        "CSE", "221", Role.CR, "cr123456"));
 
         Channel general = channelService.create("general",
                 "Everyone on this campus mesh", false, null, teacher);
@@ -69,6 +73,6 @@ public class DataSeeder implements CommandLineRunner {
 
         log.info("Demo data created. Logins: teacher.demo@uiu.ac.bd / teacher123 (teacher), "
                 + "cr.demo@uiu.ac.bd / cr123456 (CR). Their login codes appear in this console "
-                + "while email is off. Private channel join code: {}", DEMO_JOIN_CODE);
+                + "while SMS is in dev mode. Private channel join code: {}", DEMO_JOIN_CODE);
     }
 }

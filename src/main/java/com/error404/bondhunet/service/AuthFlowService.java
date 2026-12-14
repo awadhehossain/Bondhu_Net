@@ -13,7 +13,8 @@ import java.util.Optional;
 
 /**
  * Two-step verification for sign-up and login.
- *   Step 1: the form is checked, a 6-digit code is emailed, and a PendingAuth goes into the session.
+ *   Step 1: the form is checked, a 6-digit code is sent by SMS to the user's phone,
+ *           and a PendingAuth goes into the session.
  *   Step 2: the code is checked. Only then is the account created (sign-up) or the session started (login).
  */
 @Service
@@ -48,6 +49,7 @@ public class AuthFlowService {
     public void startRegistration(RegisterForm form, Theme theme, HttpSession session) {
         PendingAuth pending = PendingAuth.register(
                 UserService.normalizeEmail(form.getEmail()),
+                PhoneNumbers.normalize(form.getPhone()),
                 form.getStudentId().trim(),
                 form.getFullName().trim(),
                 form.getDepartment(),
@@ -56,13 +58,13 @@ public class AuthFlowService {
                 userService.hashPassword(form.getPassword()),
                 theme);
         session.setAttribute(PENDING_KEY, pending);
-        otpService.issue(pending.email(), pending.purpose());
+        otpService.issue(pending.email(), pending.phone(), pending.purpose());
     }
 
     public void startLogin(User user, String next, HttpSession session) {
-        PendingAuth pending = PendingAuth.login(user.getId(), user.getEmail(), next);
+        PendingAuth pending = PendingAuth.login(user.getId(), user.getEmail(), user.getPhone(), next);
         session.setAttribute(PENDING_KEY, pending);
-        otpService.issue(pending.email(), pending.purpose());
+        otpService.issue(pending.email(), pending.phone(), pending.purpose());
     }
 
     public Optional<PendingAuth> pending(HttpSession session) {
@@ -102,9 +104,10 @@ public class AuthFlowService {
         String subtitle;
         String redirect;
         if (pending.isRegister()) {
-            if (userService.emailTaken(pending.email()) || userService.studentIdTaken(pending.studentId())) {
+            if (userService.emailTaken(pending.email()) || userService.studentIdTaken(pending.studentId())
+                    || userService.phoneTaken(pending.phone())) {
                 session.removeAttribute(PENDING_KEY);
-                return fail(Status.CONFLICT, "This email or ID was just registered. Please log in.", "/login");
+                return fail(Status.CONFLICT, "This email, phone or ID was just registered. Please log in.", "/login");
             }
             user = userService.createVerified(pending);
             subtitle = "Welcome to BondhuNet, " + user.getFirstName() + ". Your account is ready.";
@@ -131,22 +134,12 @@ public class AuthFlowService {
         if (found.isEmpty()) {
             return new ResendOutcome(ResendStatus.NO_SESSION, 0);
         }
-        OtpService.IssueResult result = otpService.issue(found.get().email(), found.get().purpose());
+        PendingAuth pending = found.get();
+        OtpService.IssueResult result = otpService.issue(pending.email(), pending.phone(), pending.purpose());
         return new ResendOutcome(result.sent() ? ResendStatus.SENT : ResendStatus.WAIT, result.retryInSeconds());
     }
 
     // ---------- Helpers ----------
-
-    /** "awadhe221@bscse.uiu.ac.bd" -> "a•••••••1@bscse.uiu.ac.bd" */
-    public static String maskEmail(String email) {
-        int at = email.indexOf('@');
-        if (at <= 1) {
-            return email;
-        }
-        String name = email.substring(0, at);
-        String hidden = "•".repeat(Math.max(1, name.length() - 2));
-        return name.charAt(0) + hidden + name.charAt(name.length() - 1) + email.substring(at);
-    }
 
     private static VerifyOutcome fail(Status status, String message, String redirect) {
         return new VerifyOutcome(status, null, null, redirect, message, null);

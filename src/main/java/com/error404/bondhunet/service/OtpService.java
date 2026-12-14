@@ -15,7 +15,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Creates, sends and checks the 6-digit codes (two-step verification).
+ * Creates, sends (by SMS) and checks the 6-digit codes (two-step verification).
+ * Codes are tracked per account email; the SMS goes to the account's phone.
  * Rules: a code works for 5 minutes, a new one can be requested after 30 seconds,
  * only the newest code works, and 5 wrong tries lock it.
  */
@@ -29,19 +30,19 @@ public class OtpService {
     }
 
     private final OtpCodeRepository repository;
-    private final MailService mailService;
+    private final SmsService smsService;
     private final AuthProperties props;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
     private final SecureRandom random = new SecureRandom();
 
-    public OtpService(OtpCodeRepository repository, MailService mailService, AuthProperties props) {
+    public OtpService(OtpCodeRepository repository, SmsService smsService, AuthProperties props) {
         this.repository = repository;
-        this.mailService = mailService;
+        this.smsService = smsService;
         this.props = props;
     }
 
     @Transactional
-    public IssueResult issue(String email, OtpPurpose purpose) {
+    public IssueResult issue(String email, String phone, OtpPurpose purpose) {
         long wait = secondsUntilResend(email, purpose);
         if (wait > 0) {
             return new IssueResult(false, wait);
@@ -59,7 +60,7 @@ public class OtpService {
         otp.setCreatedAt(now);
         repository.save(otp);
 
-        mailService.sendCode(email, code, purpose, Math.max(1, props.otpTtlSeconds() / 60));
+        smsService.sendCode(phone, code, purpose, Math.max(1, props.otpTtlSeconds() / 60));
         return new IssueResult(true, props.resendCooldownSeconds());
     }
 

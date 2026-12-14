@@ -9,7 +9,8 @@ import com.error404.bondhunet.entity.Theme;
 import com.error404.bondhunet.entity.User;
 import com.error404.bondhunet.service.AuthFlowService;
 import com.error404.bondhunet.service.AuthFlowService.VerifyOutcome;
-import com.error404.bondhunet.service.MailService;
+import com.error404.bondhunet.service.PhoneNumbers;
+import com.error404.bondhunet.service.SmsService;
 import com.error404.bondhunet.service.ThemeService;
 import com.error404.bondhunet.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,7 +30,8 @@ import java.util.Optional;
 
 /**
  * Sign-up and login with two-step verification:
- * form (step 1) -> 6-digit code sent to the university email -> /verify (step 2).
+ * form (step 1) -> 6-digit code sent by SMS to the user's phone -> /verify (step 2).
+ * A university email is still required to create an account.
  */
 @Controller
 public class AuthController {
@@ -40,15 +42,15 @@ public class AuthController {
     private final UserService userService;
     private final ThemeService themeService;
     private final AuthFlowService authFlow;
-    private final MailService mailService;
+    private final SmsService smsService;
     private final AuthProperties authProps;
 
     public AuthController(UserService userService, ThemeService themeService, AuthFlowService authFlow,
-                          MailService mailService, AuthProperties authProps) {
+                          SmsService smsService, AuthProperties authProps) {
         this.userService = userService;
         this.themeService = themeService;
         this.authFlow = authFlow;
-        this.mailService = mailService;
+        this.smsService = smsService;
         this.authProps = authProps;
     }
 
@@ -87,6 +89,13 @@ public class AuthController {
                         "Use your university email (ending in " + authProps.emailDomain() + ").");
             } else if (userService.emailTaken(form.getEmail())) {
                 errors.rejectValue("email", "taken", "This email already has an account. Try logging in.");
+            }
+        }
+        if (!errors.hasFieldErrors("phone")) {
+            if (!PhoneNumbers.isValid(form.getPhone())) {
+                errors.rejectValue("phone", "invalid", "Enter a Bangladeshi mobile number, e.g. 01712345678.");
+            } else if (userService.phoneTaken(PhoneNumbers.normalize(form.getPhone()))) {
+                errors.rejectValue("phone", "taken", "This number already has an account. Try logging in.");
             }
         }
         if (!errors.hasFieldErrors("studentId") && userService.studentIdTaken(form.getStudentId())) {
@@ -175,10 +184,10 @@ public class AuthController {
     }
 
     private void addVerifyModel(PendingAuth pending, Model model) {
-        model.addAttribute("maskedEmail", AuthFlowService.maskEmail(pending.email()));
+        model.addAttribute("maskedPhone", PhoneNumbers.mask(pending.phone()));
         model.addAttribute("isRegister", pending.isRegister());
         model.addAttribute("resendIn", authFlow.secondsUntilResend(pending));
-        model.addAttribute("mailEnabled", mailService.isEnabled());
+        model.addAttribute("smsEnabled", smsService.isEnabled());
     }
 
     /** Only allow redirects inside this site, e.g. "/app?channel=general". */

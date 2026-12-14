@@ -19,6 +19,11 @@ public class RegisterForm {
     @Size(max = 150, message = "Email can be up to 150 characters.")
     private String email;
 
+    /** Bangladeshi mobile number; checked and normalized in AuthController. Codes go here by SMS. */
+    @NotBlank(message = "Please enter your mobile number.")
+    @Size(max = 20, message = "That doesn't look like a mobile number.")
+    private String phone;
+
     @NotBlank(message = "Please enter your student or staff ID.")
     @Pattern(regexp = "^[A-Za-z0-9-]{3,20}$",
             message = "Use 3 to 20 letters, digits or dashes, e.g. 011221234.")
@@ -46,6 +51,9 @@ public class RegisterForm {
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
+
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
 
     public String getStudentId() { return studentId; }
     public void setStudentId(String studentId) { this.studentId = studentId; }

@@ -8,7 +8,8 @@ USE bondhunet;
 CREATE TABLE users (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   student_id VARCHAR(20) NOT NULL UNIQUE,
-  email VARCHAR(150) NOT NULL UNIQUE,          -- university email, verified with a 6-digit code
+  email VARCHAR(150) NOT NULL UNIQUE,          -- university email (must end in uiu.ac.bd)
+  phone VARCHAR(20) NOT NULL UNIQUE,           -- +8801XXXXXXXXX; the 6-digit codes are sent here by SMS
   full_name VARCHAR(100) NOT NULL,
   department VARCHAR(50),
   batch VARCHAR(10),

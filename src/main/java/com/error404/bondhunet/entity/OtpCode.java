@@ -14,7 +14,7 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 /**
- * One 6-digit verification code sent by email.
+ * One 6-digit verification code, sent to the user's phone by SMS.
  * Only a BCrypt hash of the code is stored, never the code itself.
  */
 @Entity
