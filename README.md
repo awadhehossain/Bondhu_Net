@@ -1,10 +1,13 @@
-# BondhuNet — Phase 1 (20% update)
+# BondhuNet — Phase 2 (40% update)
 
 Offline-first campus messenger by **Team ERROR 404**.
 Spring Boot backend · HTML/CSS frontend (Thymeleaf) · MySQL database · Java threads · UDP sockets.
 
-Phase 1 proves the **frontend ↔ Spring Boot ↔ MySQL** connection and shows the design.
-It also includes the stretch goal: **real UDP peer discovery on three threads**.
+Phase 1 proved the **frontend ↔ Spring Boot ↔ MySQL** connection, the design and
+**real UDP peer discovery on three threads**.
+Phase 2 adds an **Admin role that manages everything** and **fixed tasks for each role**
+(Student, Class representative, Teacher, Admin), official notices, channel tools, the Network page,
+CSRF protection and unit tests.
 
 **Sign-up and login use two-step verification.** Only university emails (`…@uiu.ac.bd`, including
 subdomains such as `bscse.uiu.ac.bd`) can register, and every account has a mobile number.
@@ -47,8 +50,9 @@ When the internet is available you can instead use an online SMS provider: set `
 and put the provider's URL in `bondhunet.sms.http-url`, with `{phone}` and `{message}` where the number and
 the text go.
 
-> **Updating from an earlier version?** The `users` table now needs `email` and `phone` columns.
-> Drop the `bondhunet` database once in phpMyAdmin; it is recreated on the next start.
+> **Updating from Phase 1?** Nothing to do: on start, JPA adds the new columns (`requested_role`, `blocked`)
+> and the `audit_log` table, and `seed/SchemaUpgrade` adds `ADMIN` to the `role` column.
+> The console shows `Database upgraded: users.role now accepts ADMIN.` once. If that ever fails, see Troubleshooting.
 
 You don't create the database or tables yourself. `createDatabaseIfNotExist=true` makes the
 `bondhunet` database, and JPA creates the tables on first start. `docs/schema.sql` is only for the report.
@@ -57,17 +61,74 @@ You don't create the database or tables yourself. `createDatabaseIfNotExist=true
 
 | Account | Email | Password |
 |---|---|---|
+| Admin | `admin@uiu.ac.bd` | `admin12345` |
 | Teacher | `teacher.demo@uiu.ac.bd` | `teacher123` |
 | Class representative | `cr.demo@uiu.ac.bd` | `cr123456` |
 
-The demo accounts have fake phone numbers (`+8801000000001`, `+8801000000002`; "010" is not a real
+The demo accounts have fake phone numbers (`+8801000000001` to `+8801000000003`; "010" is not a real
 operator), so log in with them while SMS is in dev mode and copy the code from the console.
+The admin account is created on every start if no admin exists; change its email and password with
+`bondhunet.admin.email` and `bondhunet.admin.password` in `application.properties`.
 
 Private channel **#batch-chat** join code: **`404404`**
 
 ---
 
-## 2. Phase 1 checklist (what to show the faculty)
+## 2. Phase 2: roles and their fixed tasks
+
+| Task | Student | Class rep | Teacher | Admin |
+|---|:---:|:---:|:---:|:---:|
+| Read and chat in channels | ✓ | ✓ | ✓ | ✓ |
+| Join private channels with a code | ✓ | ✓ | ✓ | ✓ |
+| Post official notices | | own channels | ✓ | ✓ |
+| Create private channels | | ✓ | ✓ | ✓ |
+| Create public channels | | | ✓ | ✓ |
+| See members of their channels | | ✓ | ✓ | all |
+| Remove messages in their channels | | | ✓ | all |
+| Approve, block, change roles of users | | | | ✓ |
+| Change or delete any channel | | | | ✓ |
+
+Everyone can remove their own messages. The rules live in one class, `service/Permissions.java`,
+and every controller checks them on the server; hiding a button is never the only protection.
+
+**How accounts get their role:** nobody can sign up as Admin. A Teacher or CR sign-up starts as a
+Student with a request waiting; the admin approves or rejects it on **/admin**. Until then the
+dashboard shows "waiting for admin approval".
+
+**Admin panel (/admin):**
+- **Overview:** counts from MySQL, requests waiting for approval, recent admin actions
+- **Users:** search, change role, approve or reject, block or unblock (a blocked user is logged out on the next click)
+- **Channels:** make private or public, new join code, delete with its messages
+- **Roles:** the task table above
+
+Every admin action and every message removed by a moderator is saved in the `audit_log` table.
+Other roles opening `/admin` get the pixel **403** page.
+
+**Also new in Phase 2:**
+- **Notices:** tick "Send as an official notice" in the composer, or use **/notices** (a board of all notices)
+- **New channel** (`/channels/new`) with a generated 6-digit join code, and a **Members** list for the creator
+- **/network** page: the live panel plus every laptop seen, from the `peers` table
+- **CSRF protection:** every form carries a hidden `_csrf` token and JavaScript sends it as `X-CSRF-Token`;
+  a POST without it gets 403 (`config/CsrfTokens`, `CsrfFormFields`, `CsrfInterceptor`)
+- **Unit tests** in `src/test`: phone numbers, university email check, role rules, CSRF.
+  Run them in IntelliJ (right-click `src/test/java` → Run 'All Tests') or with `mvn test`.
+
+### Phase 2 demo (about 4 minutes)
+
+1. Log in as **admin@uiu.ac.bd** → **Admin** button in the top bar → Overview shows the counts.
+2. In a private window, sign up a new account as **Teacher**. Its dashboard says "waiting for admin approval",
+   and it has no **New channel** button.
+3. Back as admin → approve it → the audit log shows `APPROVE_ROLE`. The new teacher refreshes and now has
+   **New channel** and "Send as an official notice".
+4. As the teacher, post a notice in `#cse-notice` → it gets the **Notice** badge and appears on **/notices**.
+5. Log in as the CR → in `batch-chat` (the CR created it) the "Send as an official notice" box appears;
+   in `#cse-notice` it doesn't, and the server would refuse it anyway.
+6. As admin, block a user → that user is logged out on the next click and can't log in.
+7. Open **/admin** as a student → 403 page.
+
+---
+
+## 3. Phase 1 checklist (what to show the faculty)
 
 - [ ] App starts with no errors → tables appear in phpMyAdmin under `bondhunet`
 - [ ] **Register** with a non-university email → refused ("Use your university email…")
@@ -97,7 +158,7 @@ Private channel **#batch-chat** join code: **`404404`**
 
 ---
 
-## 3. Threads and networking already in Phase 1 (viva notes)
+## 4. Threads and networking (viva notes)
 
 All of this lives in `network/` and starts and stops with Spring Boot (`DiscoveryService` is a `SmartLifecycle` bean).
 
@@ -131,7 +192,7 @@ Messages are ordered by that counter, not by wall-clock time.
 
 ---
 
-## 4. Run two or three nodes on one laptop
+## 5. Run two or three nodes on one laptop
 
 Each node needs its own web port, TCP port and database. Profiles are ready:
 
@@ -146,7 +207,7 @@ On **two real laptops**: connect both to the same Wi-Fi or phone hotspot and run
 
 ---
 
-## 5. Troubleshooting
+## 6. Troubleshooting
 
 | Problem | Fix |
 |---|---|
@@ -154,28 +215,35 @@ On **two real laptops**: connect both to the same Wi-Fi or phone hotspot and run
 | `Communications link failure` | MySQL isn't running — start it in XAMPP |
 | No SMS arrives | SMS is off by default: the code is in the console (`[DEV MODE]`). With the Android gateway, check that the phone is on the same Wi-Fi, Local Server is on, the address/password match, and the SIM has SMS balance. Errors appear in the console as `SMS gateway answered HTTP …` |
 | `Unknown column 'phone'` or startup errors about `users` | Drop the `bondhunet` database once; it's recreated with the new columns |
+| `Data truncated for column 'role'` when the app starts | The `role` column doesn't know `ADMIN` yet. In phpMyAdmin → SQL run `ALTER TABLE bondhunet.users MODIFY role ENUM('STUDENT','CR','TEACHER','ADMIN') NOT NULL;` or drop the database once |
+| A form shows the 403 page | The page was open from before a restart or logout, so its security token expired. Reload the page and try again |
 | `Port 8080 already in use` | Change `server.port` or stop the other app |
 | Network panel says *Unavailable* | Another program uses UDP 4446, or the network blocks multicast. The rest of the app still works |
 | Other laptop never appears | Allow Java through Windows Firewall (Private networks). University Wi-Fi often blocks multicast, so use your own hotspot. To pick the adapter, set `bondhunet.udp.network-interface` |
 
 ---
 
-## 6. Project structure
+## 7. Project structure
 
 ```
 src/main/java/com/error404/bondhunet
-├── config/        WebConfig, AuthInterceptor, ViewModelInterceptor, NetworkProperties, AuthProperties, SmsProperties
-├── controller/    Home, Auth (sign-up, login, /verify), App (dashboard), Channel (join), Api (JSON)
-├── service/       User, AuthFlow (two-step), Otp, Sms, PhoneNumbers, Channel, Message, Peer, Stats, Theme
+├── config/        WebConfig, Csrf (tokens, form fields, interceptor), Auth/Admin/ViewModel interceptors, properties
+├── controller/    Home, Auth (sign-up, login, /verify), App (dashboard), Channel (join, new, members),
+│                  Notice, Network, Admin (overview, users, channels, roles), Api (JSON)
+├── service/       Permissions (role tasks), Admin, User, AuthFlow (two-step), Otp, Sms, PhoneNumbers,
+│                  Channel, Message, Peer, Stats, Theme
 ├── repository/    Spring Data JPA repositories
-├── entity/        User, OtpCode, Channel, ChannelMember, Message, Peer, SyncLog (+ enums)
+├── entity/        User, OtpCode, Channel, ChannelMember, Message, Peer, SyncLog, AuditLog (+ enums)
 ├── dto/           form objects with validation, JSON records
 ├── network/       DiscoveryService, MulticastListener, BeaconSender, PeerCleaner, NodeIdentity, HelloPacket
 ├── concurrency/   LamportClock
 └── seed/          DataSeeder (demo data, first run only)
 
+src/test/java      unit tests (PhoneNumbers, AuthProperties, Permissions, CSRF)
+
 src/main/resources
-├── templates/     index, register, login, verify, app, join, error/404, error, fragments/layout
+├── templates/     index, register, login, verify, app, join, notices, network, channels/*, admin/*,
+│                  error/403, error/404, error, fragments (layout, network panel)
 └── static/        css (tokens + one file per page), js (pixel icons, theme switch, code tiles, resend timer, dashboard), fonts
 ```
 
@@ -189,10 +257,11 @@ The colour tokens are in `static/css/tokens.css`. Fonts are bundled, so the UI w
 
 ---
 
-## 7. Next phases
+## 8. Next phases
 
-- **Phase 2 (40%):** Network page, richer peer map
-- **Phase 3 (60%):** TCP gossip sync (`TcpSyncServer`, `GossipScheduler`, sync worker pool, `DbWriter`), live feed
+- **Phase 2 (40%):** ✓ admin role and fixed role tasks, notices, channel tools, Network page, CSRF, tests
+- **Phase 3 (60%):** TCP gossip sync (`TcpSyncServer`, `GossipScheduler`, sync worker pool, `DbWriter`), live feed;
+  admin deletions and role changes travel to the other laptops
 - **Phase 4 (80%):** Ed25519-signed notices, Verified badge, SOS broadcast
 - **Phase 5 (100%):** tests, measurements, final report
 # Bondhu_Net

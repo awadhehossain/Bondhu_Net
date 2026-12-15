@@ -13,7 +13,9 @@ CREATE TABLE users (
   full_name VARCHAR(100) NOT NULL,
   department VARCHAR(50),
   batch VARCHAR(10),
-  role ENUM('STUDENT','CR','TEACHER') NOT NULL DEFAULT 'STUDENT',
+  role ENUM('STUDENT','CR','TEACHER','ADMIN') NOT NULL DEFAULT 'STUDENT',
+  requested_role ENUM('STUDENT','CR','TEACHER','ADMIN') NULL,  -- Teacher/CR sign-up waiting for admin approval
+  blocked BIT NOT NULL DEFAULT 0,                              -- blocked users can't log in
   password_hash VARCHAR(100) NOT NULL,
   theme ENUM('DARK','LIGHT') NOT NULL DEFAULT 'DARK',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -78,6 +80,17 @@ CREATE TABLE peers (
   tcp_port INT NOT NULL,
   last_seen DATETIME NOT NULL,
   status ENUM('ONLINE','OFFLINE') NOT NULL DEFAULT 'ONLINE'
+);
+
+-- Every admin action (approve, block, role change, channel change) and every
+-- message removed by a moderator. actor_name is copied so the log survives a deleted user.
+CREATE TABLE audit_log (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  actor_id BIGINT,
+  actor_name VARCHAR(100) NOT NULL,
+  action VARCHAR(60) NOT NULL,                 -- APPROVE_ROLE, BLOCK_USER, DELETE_CHANNEL, DELETE_MESSAGE, ...
+  details VARCHAR(255),
+  created_at DATETIME NOT NULL
 );
 
 CREATE TABLE sync_log (

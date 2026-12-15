@@ -34,23 +34,27 @@ public class DataSeeder implements CommandLineRunner {
     private final UserService userService;
     private final UserRepository userRepository;
     private final MessageService messageService;
+    private final SchemaUpgrade schemaUpgrade;
     private final String adminEmail;
     private final String adminPassword;
 
     public DataSeeder(ChannelService channelService, UserService userService,
                       UserRepository userRepository, MessageService messageService,
+                      SchemaUpgrade schemaUpgrade,
                       @Value("${bondhunet.admin.email:admin@uiu.ac.bd}") String adminEmail,
                       @Value("${bondhunet.admin.password:admin12345}") String adminPassword) {
         this.channelService = channelService;
         this.userService = userService;
         this.userRepository = userRepository;
         this.messageService = messageService;
+        this.schemaUpgrade = schemaUpgrade;
         this.adminEmail = UserService.normalizeEmail(adminEmail);
         this.adminPassword = adminPassword;
     }
 
     @Override
     public void run(String... args) {
+        schemaUpgrade.run();
         ensureAdmin();
         if (channelService.count() > 0) {
             return;
