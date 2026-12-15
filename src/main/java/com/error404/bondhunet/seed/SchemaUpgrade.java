@@ -27,6 +27,20 @@ public class SchemaUpgrade {
     public void run() {
         widenEnum("users", "role", "'STUDENT','CR','TEACHER','ADMIN'");
         widenEnum("otp_codes", "purpose", "'REGISTER','LOGIN','RESET_PASSWORD','CHANGE_PHONE'");
+        batchesFromIds();
+    }
+
+    /** The batch is digits 4 to 6 of the student ID; older rows had it typed by hand. Staff IDs get none. */
+    private void batchesFromIds() {
+        String fromId = "CASE WHEN student_id REGEXP '^[0-9]{6,}$' THEN SUBSTRING(student_id, 4, 3) ELSE NULL END";
+        try {
+            int fixed = jdbc.update("UPDATE users SET batch = " + fromId + " WHERE NOT (batch <=> " + fromId + ")");
+            if (fixed > 0) {
+                log.info("Database upgraded: batch of {} user(s) now comes from their ID.", fixed);
+            }
+        } catch (RuntimeException e) {
+            log.warn("Couldn't set batches from IDs ({}).", e.getMessage());
+        }
     }
 
     /** If the MySQL ENUM column misses any of the values, redefine it with all of them. */

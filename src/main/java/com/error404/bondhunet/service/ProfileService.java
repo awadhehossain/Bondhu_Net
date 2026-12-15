@@ -61,7 +61,7 @@ public class ProfileService {
         return new Activity(messageRepository.countByAuthorId(userId), channelRepository.countByCreatedById(userId));
     }
 
-    /** Saves name, department, batch and bio. Admin edits of someone else are written to audit_log. */
+    /** Saves name, department and bio. Admin edits of someone else are written to audit_log. */
     @Transactional
     public User update(User actor, Long profileId, ProfileForm form) {
         if (!Permissions.canEditProfile(actor.getRole(), actor.getId(), profileId)) {
@@ -74,7 +74,6 @@ public class ProfileService {
         }
         user.setFullName(form.getFullName().trim());
         user.setDepartment(form.getDepartment());
-        user.setBatch(form.getBatch().trim());
         String bio = form.getBio() == null ? "" : form.getBio().trim();
         user.setBio(bio.isEmpty() ? null : bio);
         if (!actor.getId().equals(profileId)) {

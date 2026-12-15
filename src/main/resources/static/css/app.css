@@ -328,3 +328,14 @@
 .msg__author { font-size: 14px; font-weight: 700; color: var(--text); text-decoration: none; }
 .msg__author:hover, .me__name:hover { color: var(--accent); text-decoration: underline; }
 .me__name { font-weight: 600; color: var(--text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Batch (from the student ID) or role next to the sender's name */
+.msg__batch {
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+.msg__batch--staff { background: var(--success-soft); color: var(--success); }

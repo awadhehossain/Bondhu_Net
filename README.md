@@ -119,9 +119,12 @@ Other roles opening `/admin` get the pixel **403** page.
 **Profiles and passwords:**
 - **People** (`/people`, top bar): everyone on BondhuNet, searchable by name, ID or department and filterable by role.
   Names in messages, notices, member lists and the admin panel open the person's profile.
+- **Batch from the ID:** a student's batch is digits 4 to 6 of the student ID (`011221077` → **221**), so sign-up
+  no longer asks for it (`service/StudentIds`). Staff IDs such as `T1001` have no batch. In the chat every
+  sender's name has their batch next to it (or the role, for teachers and admins). Older accounts are fixed on start.
 - **Profile** (`/users/{id}`, or `/profile` for your own): name, role, department, batch, ID, university email,
   "about" text, joined date and activity. The **mobile number** is shown only to the owner and admins.
-- **Edit profile** (`/profile/edit`): name, department, batch and about text. Email and ID can't be changed
+- **Edit profile** (`/profile/edit`): name, department and about text. Email and ID can't be changed
   because they prove who you are. An **Admin** can edit anyone's profile (saved in the audit log as `EDIT_PROFILE`).
 - **Change password** on the same page (current password first) and **change mobile number**: the new number gets
   a 6-digit code first, typed on the same code tiles, so nobody can move your codes to their phone.
@@ -135,7 +138,7 @@ Other roles opening `/admin` get the pixel **403** page.
 - **/network** page: the live panel plus every laptop seen, from the `peers` table
 - **CSRF protection:** every form carries a hidden `_csrf` token and JavaScript sends it as `X-CSRF-Token`;
   a POST without it gets 403 (`config/CsrfTokens`, `CsrfFormFields`, `CsrfInterceptor`)
-- **Unit tests** in `src/test`: phone numbers, university email check, role rules, CSRF.
+- **Unit tests** in `src/test`: phone numbers, university email check, batch from ID, role rules, CSRF.
   Run them in IntelliJ (right-click `src/test/java` → Run 'All Tests') or with `mvn test`.
 
 ### Phase 2 demo (about 4 minutes)

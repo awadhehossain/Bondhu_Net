@@ -28,7 +28,7 @@
                     <td><div class="cell-main"><a class="cell-link" th:href="@{/users/{id}(id=${u.id})}" th:text="${u.fullName}">Name</a><span th:text="${u.email}">email</span></div></td>
                     <td><span class="badge" th:classappend="'badge--' + ${u.role.name()}" th:text="${u.role.label}">Student</span></td>
                     <td class="tabular" th:text="${u.studentId}">011221000</td>
-                    <td th:text="${u.department} + ' ' + ${u.batch}">CSE 221</td>
+                    <td th:text="${u.departmentAndBatch}">CSE · 221</td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(members)}"><td colspan="4" class="empty-row">Nobody has joined yet.</td></tr>
                 </tbody>

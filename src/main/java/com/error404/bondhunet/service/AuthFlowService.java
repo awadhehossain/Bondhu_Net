@@ -56,7 +56,7 @@ public class AuthFlowService {
                 form.getStudentId().trim(),
                 form.getFullName().trim(),
                 form.getDepartment(),
-                form.getBatch().trim(),
+                StudentIds.batchOf(form.getStudentId()),
                 form.getRole(),
                 userService.hashPassword(form.getPassword()),
                 theme);

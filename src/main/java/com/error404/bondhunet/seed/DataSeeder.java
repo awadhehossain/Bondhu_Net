@@ -62,10 +62,10 @@ public class DataSeeder implements CommandLineRunner {
 
         User teacher = userRepository.findByStudentId("T1001").orElseGet(() ->
                 userService.create("T1001", "teacher.demo@uiu.ac.bd", DEMO_PHONE_TEACHER, "Demo Teacher",
-                        "CSE", "00", Role.TEACHER, "teacher123"));
+                        "CSE", Role.TEACHER, "teacher123"));
         User cr = userRepository.findByStudentId("011221001").orElseGet(() ->
                 userService.create("011221001", "cr.demo@uiu.ac.bd", DEMO_PHONE_CR, "Demo CR",
-                        "CSE", "221", Role.CR, "cr123456"));
+                        "CSE", Role.CR, "cr123456"));
 
         Channel general = channelService.create("general",
                 "Everyone on this campus mesh", false, null, teacher);
@@ -104,7 +104,7 @@ public class DataSeeder implements CommandLineRunner {
             userRepository.save(admin);
         } else {
             userService.create("A0001", adminEmail, DEMO_PHONE_ADMIN, "BondhuNet Admin",
-                    "Admin", "00", Role.ADMIN, adminPassword);
+                    "Admin", Role.ADMIN, adminPassword);
         }
         log.info("Admin account ready: {} (password from bondhunet.admin.password). "
                 + "Its login code appears in this console while SMS is in dev mode.", adminEmail);

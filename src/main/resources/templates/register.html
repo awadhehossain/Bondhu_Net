@@ -45,24 +45,18 @@
                 <input class="input tabular" id="studentId" type="text" th:field="*{studentId}"
                        autocomplete="username" placeholder="e.g. 011221234" required>
                 <span class="field-error" th:if="${#fields.hasErrors('studentId')}" th:errors="*{studentId}"></span>
+                <span class="field-hint muted" th:unless="${#fields.hasErrors('studentId')}">
+                    Your batch is read from digits 4 to 6 of your ID: 011<strong>221</strong>234 → batch 221.
+                </span>
             </div>
 
-            <div class="auth__row">
-                <div class="field" th:classappend="${#fields.hasErrors('department')} ? 'has-error'">
-                    <label for="department">Department</label>
-                    <select class="select" id="department" th:field="*{department}" required>
-                        <option value="">Choose…</option>
-                        <option th:each="d : ${departments}" th:value="${d}" th:text="${d}">CSE</option>
-                    </select>
-                    <span class="field-error" th:if="${#fields.hasErrors('department')}" th:errors="*{department}"></span>
-                </div>
-
-                <div class="field" th:classappend="${#fields.hasErrors('batch')} ? 'has-error'">
-                    <label for="batch">Batch</label>
-                    <input class="input tabular" id="batch" type="text" inputmode="numeric" th:field="*{batch}"
-                           placeholder="221" required>
-                    <span class="field-error" th:if="${#fields.hasErrors('batch')}" th:errors="*{batch}"></span>
-                </div>
+            <div class="field" th:classappend="${#fields.hasErrors('department')} ? 'has-error'">
+                <label for="department">Department</label>
+                <select class="select" id="department" th:field="*{department}" required>
+                    <option value="">Choose…</option>
+                    <option th:each="d : ${departments}" th:value="${d}" th:text="${d}">CSE</option>
+                </select>
+                <span class="field-error" th:if="${#fields.hasErrors('department')}" th:errors="*{department}"></span>
             </div>
 
             <fieldset class="field roles" th:classappend="${#fields.hasErrors('role')} ? 'has-error'">

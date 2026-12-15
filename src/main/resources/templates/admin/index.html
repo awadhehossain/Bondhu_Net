@@ -49,7 +49,7 @@
                 <tr th:each="u : ${pending}">
                     <td><div class="cell-main"><strong th:text="${u.fullName}">Name</strong><span th:text="${u.email} + ' · ' + ${u.studentId}">email · ID</span></div></td>
                     <td><span class="badge" th:classappend="'badge--' + ${u.requestedRole.name()}" th:text="${u.requestedRole.label}">Teacher</span></td>
-                    <td th:text="${u.department} + ' ' + ${u.batch}">CSE 221</td>
+                    <td th:text="${u.departmentAndBatch}">CSE · 221</td>
                     <td class="tabular" th:text="${#temporals.format(u.createdAt, 'd MMM, HH:mm')}">14 Dec, 10:00</td>
                     <td>
                         <div class="actions">

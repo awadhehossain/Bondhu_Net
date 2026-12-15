@@ -19,7 +19,7 @@
                 <span class="badge badge--pending" th:if="${profile.pendingApproval}"
                       th:text="'Wants ' + ${profile.requestedRole.label}">Wants Teacher</span>
                 <span class="badge badge--blocked" th:if="${profile.blocked}">Blocked</span>
-                <span class="muted" th:text="${profile.department} + ' · Batch ' + ${profile.batch}">CSE · Batch 221</span>
+                <span class="muted" th:text="${profile.batch != null} ? (${profile.department} + ' · Batch ' + ${profile.batch}) : ${profile.department}">CSE · Batch 221</span>
             </div>
             <p class="profile-head__bio" th:if="${profile.bio != null}" th:text="${profile.bio}">Bio</p>
             <p class="profile-head__bio muted" th:if="${profile.bio == null and isMe}">Add a few words about yourself with Edit profile.</p>
@@ -36,6 +36,9 @@
             <div class="section__head"><h2>Details</h2></div>
             <dl class="details">
                 <dt>Student / staff ID</dt><dd class="tabular" th:text="${profile.studentId}">011221077</dd>
+                <dt th:if="${profile.batch != null}">Batch</dt>
+                <dd class="tabular" th:if="${profile.batch != null}"><span th:text="${profile.batch}">221</span>
+                    <span class="muted">· digits 4 to 6 of the ID</span></dd>
                 <dt>University email</dt><dd th:text="${profile.email}">name@uiu.ac.bd</dd>
                 <dt th:if="${showPhone}">Mobile</dt>
                 <dd class="tabular" th:if="${showPhone}"><span th:text="${maskedPhone}">017•••••678</span>

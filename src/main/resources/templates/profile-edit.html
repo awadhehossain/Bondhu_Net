@@ -12,7 +12,7 @@
         <div>
             <h1 th:text="${isMe} ? 'Edit my profile' : ('Edit ' + ${target.fullName})">Edit my profile</h1>
             <p th:if="${isMe}">Change what others see, your password and your mobile number.</p>
-            <p th:unless="${isMe}">As admin you can change this person's name, department, batch and bio. This is saved in the audit log.</p>
+            <p th:unless="${isMe}">As admin you can change this person's name, department and bio. This is saved in the audit log.</p>
         </div>
         <a class="btn btn--ghost btn--small" th:href="@{/users/{id}(id=${target.id})}">Back to profile</a>
     </div>
@@ -34,10 +34,10 @@
                     </select>
                     <span class="field-error" th:if="${#fields.hasErrors('department')}" th:errors="*{department}"></span>
                 </div>
-                <div class="field" th:classappend="${#fields.hasErrors('batch')} ? 'has-error'">
+                <div class="field">
                     <label for="batch">Batch</label>
-                    <input class="input tabular" id="batch" th:field="*{batch}" maxlength="4" inputmode="numeric" required>
-                    <span class="field-error" th:if="${#fields.hasErrors('batch')}" th:errors="*{batch}"></span>
+                    <input class="input tabular" id="batch" th:value="${target.batch != null} ? ${target.batch} : '—'" readonly
+                           title="Batch comes from digits 4 to 6 of the ID">
                 </div>
             </div>
             <div class="field" th:classappend="${#fields.hasErrors('bio')} ? 'has-error'">
@@ -46,7 +46,8 @@
                           placeholder="CSE 221 · interested in networks and Spring Boot"></textarea>
                 <span class="field-error" th:if="${#fields.hasErrors('bio')}" th:errors="*{bio}"></span>
             </div>
-            <p class="muted field-note">Email and ID can't be changed here because they prove who you are.</p>
+            <p class="muted field-note">Email and ID can't be changed here because they prove who you are.
+                The batch comes from digits 4 to 6 of the ID.</p>
             <button class="btn btn--primary" type="submit">Save profile</button>
         </form>
 

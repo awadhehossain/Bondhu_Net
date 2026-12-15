@@ -12,7 +12,7 @@ CREATE TABLE users (
   phone VARCHAR(20) NOT NULL UNIQUE,           -- +8801XXXXXXXXX; the 6-digit codes are sent here by SMS
   full_name VARCHAR(100) NOT NULL,
   department VARCHAR(50),
-  batch VARCHAR(10),
+  batch VARCHAR(10),                           -- digits 4 to 6 of student_id (011221077 -> 221); NULL for staff
   bio VARCHAR(160),                            -- "about" text on the profile
   role ENUM('STUDENT','CR','TEACHER','ADMIN') NOT NULL DEFAULT 'STUDENT',
   requested_role ENUM('STUDENT','CR','TEACHER','ADMIN') NULL,  -- Teacher/CR sign-up waiting for admin approval

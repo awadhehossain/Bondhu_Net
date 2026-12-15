@@ -64,7 +64,7 @@ public class UserService {
         user.setPhone(pending.phone());
         user.setFullName(pending.fullName());
         user.setDepartment(pending.department());
-        user.setBatch(pending.batch());
+        user.setBatch(StudentIds.batchOf(pending.studentId()));
         Role chosen = pending.role() == null ? Role.STUDENT : pending.role();
         if (chosen.needsApproval()) {
             // A request for the admin. The account can't log in while requested_role is set;
@@ -82,15 +82,16 @@ public class UserService {
 
     /** Creates a user directly (used by the demo data seeder). */
     @Transactional
+    /** Demo and admin accounts. The batch comes from the ID, like for everyone else. */
     public User create(String studentId, String email, String phone, String fullName, String department,
-                       String batch, Role role, String rawPassword) {
+                       Role role, String rawPassword) {
         User user = new User();
         user.setStudentId(studentId);
         user.setEmail(normalizeEmail(email));
         user.setPhone(phone);
         user.setFullName(fullName);
         user.setDepartment(department);
-        user.setBatch(batch);
+        user.setBatch(StudentIds.batchOf(studentId));
         user.setRole(role);
         user.setPasswordHash(passwordEncoder.encode(rawPassword));
         return userRepository.save(user);

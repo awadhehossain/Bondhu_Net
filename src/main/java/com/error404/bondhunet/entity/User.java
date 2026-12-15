@@ -37,6 +37,7 @@ public class User {
     @Column(length = 50)
     private String department;
 
+    /** Digits 4 to 6 of the student ID (011221077 -> 221); null for staff IDs. Set from the ID, never typed. */
     @Column(length = 10)
     private String batch;
 
@@ -113,6 +114,12 @@ public class User {
 
     public String getBatch() { return batch; }
     public void setBatch(String batch) { this.batch = batch; }
+
+    /** "CSE · 221", or just "CSE" for staff without a batch. */
+    public String getDepartmentAndBatch() {
+        String dept = department == null ? "" : department;
+        return batch == null || batch.isBlank() ? dept : dept + " · " + batch;
+    }
 
     public String getBio() { return bio; }
     public void setBio(String bio) { this.bio = bio; }

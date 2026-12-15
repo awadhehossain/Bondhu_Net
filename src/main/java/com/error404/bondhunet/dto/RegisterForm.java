@@ -32,10 +32,6 @@ public class RegisterForm {
     @NotBlank(message = "Please choose your department.")
     private String department;
 
-    @NotBlank(message = "Please enter your batch, e.g. 221.")
-    @Pattern(regexp = "^[0-9]{2,4}$", message = "Batch is 2 to 4 digits, e.g. 221.")
-    private String batch;
-
     @NotNull(message = "Please choose a role.")
     private Role role = Role.STUDENT;
 
@@ -61,8 +57,6 @@ public class RegisterForm {
     public String getDepartment() { return department; }
     public void setDepartment(String department) { this.department = department; }
 
-    public String getBatch() { return batch; }
-    public void setBatch(String batch) { this.batch = batch; }
 
     public Role getRole() { return role; }
     public void setRole(Role role) { this.role = role; }

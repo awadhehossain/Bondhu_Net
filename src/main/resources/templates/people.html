@@ -32,7 +32,7 @@
             <span class="avatar avatar--large" th:text="${p.initials}">AH</span>
             <span class="person-card__text">
                 <strong th:text="${p.fullName}">Awadhe Hossain</strong>
-                <span class="muted" th:text="${p.department} + ' · ' + ${p.batch}">CSE · 221</span>
+                <span class="muted" th:text="${p.departmentAndBatch}">CSE · 221</span>
             </span>
             <span class="badge" th:classappend="'badge--' + ${p.role.name()}" th:text="${p.role.label}">Student</span>
         </a>

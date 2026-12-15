@@ -14,7 +14,7 @@
             <span class="avatar avatar--large" th:text="${currentUser.initials}">AH</span>
             <div class="me__text">
                 <a class="me__name" th:href="@{/profile}" th:text="${currentUser.fullName}">Name</a>
-                <span class="muted" th:text="${currentUser.role.label} + ' · ' + ${currentUser.department} + ' ' + ${currentUser.batch}">Student · CSE 221</span>
+                <span class="muted" th:text="${currentUser.role.label} + ' · ' + ${currentUser.departmentAndBatch}">Student · CSE · 221</span>
             </div>
         </div>
 
@@ -84,6 +84,10 @@
                     <div class="msg__meta">
                         <a class="msg__author" th:if="${m.authorId != null}" th:href="@{/users/{id}(id=${m.authorId})}" th:text="${m.authorName}">Demo Teacher</a>
                         <strong th:if="${m.authorId == null}" th:text="${m.authorName}">Removed user</strong>
+                        <span class="msg__batch tabular" th:if="${m.author != null and m.author.batch != null}"
+                              th:text="'Batch ' + ${m.author.batch}" title="From digits 4 to 6 of the student ID">Batch 221</span>
+                        <span class="msg__batch msg__batch--staff" th:if="${m.author != null and m.author.batch == null}"
+                              th:text="${m.author.role.label}">Teacher</span>
                         <time class="muted tabular" th:datetime="${m.createdAt}" th:text="${#temporals.format(m.createdAt, 'd MMM, HH:mm')}">14 Dec, 10:00</time>
                         <span class="lamport tabular" th:text="'L' + ${m.lamportClock}" title="Lamport clock">L1</span>
                         <span class="notice-badge" th:if="${m.type.name() == 'NOTICE'}">Notice</span>

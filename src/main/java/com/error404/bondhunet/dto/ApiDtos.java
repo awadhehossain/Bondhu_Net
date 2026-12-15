@@ -48,10 +48,11 @@ public final class ApiDtos {
                                 long messages, long channels, long peersOnline) {
     }
 
-    public record MessageView(Long id, String author, Long authorId, String content, String type,
+    public record MessageView(Long id, String author, Long authorId, String authorBatch, String content, String type,
                               long lamportClock, LocalDateTime createdAt, boolean verified) {
         public static MessageView of(Message m) {
-            return new MessageView(m.getId(), m.getAuthorName(), m.getAuthorId(), m.getContent(),
+            String batch = m.getAuthor() == null ? null : m.getAuthor().getBatch();
+            return new MessageView(m.getId(), m.getAuthorName(), m.getAuthorId(), batch, m.getContent(),
                     m.getType().name(), m.getLamportClock(), m.getCreatedAt(), m.isVerified());
         }
     }
