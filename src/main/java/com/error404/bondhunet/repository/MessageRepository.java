@@ -32,6 +32,10 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
 
     long countByAuthorId(Long authorId);
 
+    /** People who have written in a channel (a public channel has no member list). */
+    @Query("select distinct u from Message m join m.author u where m.channel.id = :channelId")
+    List<com.error404.bondhunet.entity.User> findPostersInChannel(@Param("channelId") Long channelId);
+
     @Query("select coalesce(max(m.lamportClock), 0) from Message m")
     long findMaxLamportClock();
 
@@ -45,7 +49,7 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
                                        @Param("channelIds") Collection<Long> channelIds);
 
     /** One message with its channel, for permission checks before deleting. */
-    @Query("select m from Message m join fetch m.channel where m.id = :id")
+    @Query("select m from Message m join fetch m.channel left join fetch m.author where m.id = :id")
     Optional<Message> findWithChannel(@Param("id") Long id);
 
     /** Keeps a removed user's old messages (author name is copied) but drops the link to the account. */

@@ -27,7 +27,9 @@
         <div class="profile-head__actions">
             <a class="btn btn--primary btn--small" th:if="${canEdit}" th:href="@{/users/{id}/edit(id=${profile.id})}"
                th:text="${isMe} ? 'Edit profile' : 'Edit as admin'">Edit profile</a>
-            <a class="btn btn--ghost btn--small" th:href="@{/people}">All people</a>
+            <a class="btn btn--ghost btn--small" th:href="@{/people}" th:if="${currentUser.admin}">All people</a>
+            <a class="btn btn--ghost btn--small" th:href="@{/people}"
+               th:if="${currentUser.role.name() == 'TEACHER'}">People in my channels</a>
         </div>
     </section>
 

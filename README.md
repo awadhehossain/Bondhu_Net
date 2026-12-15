@@ -80,17 +80,19 @@ Private channel **#batch-chat** join code: **`404404`**
 | Task | Student | Class rep | Teacher | Admin |
 |---|:---:|:---:|:---:|:---:|
 | Read and chat in channels | ✓ | ✓ | ✓ | ✓ |
-| See everyone's profile, edit their own | ✓ | ✓ | ✓ | ✓ |
+| Open a profile from a name, edit their own | ✓ | ✓ | ✓ | ✓ |
 | Join private channels with a code | ✓ | ✓ | ✓ | ✓ |
 | Post official notices | | own channels | ✓ | ✓ |
 | Create private channels | | ✓ | ✓ | ✓ |
 | Create public channels | | | ✓ | ✓ |
 | See members of their channels | | ✓ | ✓ | all |
+| Search the people in all channels they created (**People** page) | | | ✓ | everyone |
 | Remove messages in their channels | | | ✓ | all |
-| Approve, block, change roles, edit profiles of users | | | | ✓ |
+| People list of everyone; approve, block, change roles, edit profiles | | | | ✓ |
 | See every channel (public and private), change or delete it | | | | ✓ |
 
-Everyone can remove their own messages. The rules live in one class, `service/Permissions.java`,
+Everyone can remove their own messages. **An admin's message can only be removed by an admin**, even in a
+teacher's own channel, and messages can't be edited at all. The rules live in one class, `service/Permissions.java`,
 and every controller checks them on the server; hiding a button is never the only protection.
 
 **How accounts get their role:** nobody can sign up as Admin. Students can log in right after the
@@ -121,7 +123,11 @@ Every admin action and every message removed by a moderator is saved in the `aud
 Other roles opening `/admin` get the pixel **403** page.
 
 **Profiles and passwords:**
-- **People** (`/people`, top bar): everyone on BondhuNet, searchable by name, ID or department and filterable by role.
+- **People** (`/people`, top bar), only for admins and teachers:
+  - **Admin:** everyone on BondhuNet, searchable by name, ID or department and filterable by role.
+  - **Teacher:** only the channels they created: how many people are in each (private: who joined; public: who has
+    written there), and a searchable list of those people with the channels they are in, filterable by channel.
+  - Students and CRs don't get this page; they can still open a profile by clicking a name in the chat.
   Names in messages, notices, member lists and the admin panel open the person's profile.
 - **Batch from the ID:** a student's batch is digits 4 to 6 of the student ID (`011221077` → **221**), so sign-up
   no longer asks for it (`service/StudentIds`). Staff IDs such as `T1001` have no batch. In the chat every
@@ -159,7 +165,9 @@ Other roles opening `/admin` get the pixel **403** page.
 6. As admin, **Block** a user → choose a reason (e.g. *Spam or advertising*) and add a note → that user is logged
    out on the next click, and their login shows "blocked by the admin" with the reason.
 7. Log out → **Forgot password?** → email → code from the console → new password → log in with it.
-8. Open **People** → click a classmate's profile; their mobile number isn't shown. Open your own → **Edit profile**.
+8. As a teacher open **People** → see each of your channels with its count, search a name, filter by channel →
+   open a profile (no mobile number shown). As a student, **People** isn't in the top bar.
+   Post a message as admin in the teacher's channel → the teacher has no **Remove** on it.
 9. Open **/admin** as a student → 403 page.
 
 ---

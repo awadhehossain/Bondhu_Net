@@ -18,6 +18,8 @@ public interface ChannelRepository extends JpaRepository<Channel, Long> {
 
     long countByCreatedById(Long userId);
 
+    List<Channel> findByCreatedByIdOrderByNameAsc(Long userId);
+
     @org.springframework.data.jpa.repository.Modifying
     @Query("update Channel c set c.createdBy = null where c.createdBy.id = :userId")
     int detachCreator(@org.springframework.data.repository.query.Param("userId") Long userId);

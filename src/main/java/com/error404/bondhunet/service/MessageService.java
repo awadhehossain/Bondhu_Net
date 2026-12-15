@@ -86,8 +86,12 @@ public class MessageService {
         Message message = messageRepository.findWithChannel(messageId)
                 .orElseThrow(() -> new NotAllowedException("That message was already removed."));
         Channel channel = message.getChannel();
-        if (!Permissions.canDeleteMessage(actor.getRole(), actor.getId(), message.getAuthorId(), channel.getCreatedById())) {
-            throw new NotAllowedException("You can only remove your own messages here.");
+        Role authorRole = message.getAuthor() == null ? null : message.getAuthor().getRole();
+        if (!Permissions.canDeleteMessage(actor.getRole(), actor.getId(), message.getAuthorId(), authorRole,
+                channel.getCreatedById())) {
+            throw new NotAllowedException(authorRole == Role.ADMIN
+                    ? "Only an admin can remove an admin's message."
+                    : "You can only remove your own messages here.");
         }
         if (!Objects.equals(actor.getId(), message.getAuthorId())) {
             auditLogRepository.save(new AuditLog(actor, "DELETE_MESSAGE",

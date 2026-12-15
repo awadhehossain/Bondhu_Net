@@ -4,6 +4,7 @@ import com.error404.bondhunet.config.SessionKeys;
 import com.error404.bondhunet.dto.MessageForm;
 import com.error404.bondhunet.entity.Channel;
 import com.error404.bondhunet.entity.Message;
+import com.error404.bondhunet.entity.Role;
 import com.error404.bondhunet.entity.User;
 import com.error404.bondhunet.service.ChannelService;
 import com.error404.bondhunet.service.MessageService;
@@ -150,7 +151,8 @@ public class AppController {
     private static Set<Long> deletableIds(User me, List<Message> messages, Long channelCreatorId) {
         Set<Long> ids = new HashSet<>();
         for (Message m : messages) {
-            if (Permissions.canDeleteMessage(me.getRole(), me.getId(), m.getAuthorId(), channelCreatorId)) {
+            Role authorRole = m.getAuthor() == null ? null : m.getAuthor().getRole();
+            if (Permissions.canDeleteMessage(me.getRole(), me.getId(), m.getAuthorId(), authorRole, channelCreatorId)) {
                 ids.add(m.getId());
             }
         }

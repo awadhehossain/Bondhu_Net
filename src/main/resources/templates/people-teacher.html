@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('People in my channels', 'panel')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="panel">
+    <div class="panel__head">
+        <div>
+            <h1>People in my channels</h1>
+            <p>Only the channels you created. Private: who joined. Public: who has written there.</p>
+        </div>
+        <form class="search people-search" th:action="@{/people}" method="get" role="search">
+            <label class="sr-only" for="q">Search people</label>
+            <input class="input" id="q" name="q" type="search" th:value="${q}" placeholder="Name, ID or department">
+            <label class="sr-only" for="channel">Channel</label>
+            <select class="select select--tiny" id="channel" name="channel">
+                <option value="">All my channels</option>
+                <option th:each="cp : ${channels}" th:value="${cp.channel().id}" th:text="${cp.channel().name}"
+                        th:selected="${channel != null and cp.channel().id == channel}">cse-221-lab</option>
+            </select>
+            <button class="btn btn--ghost" type="submit">Search</button>
+        </form>
+    </div>
+
+    <!-- How many people in each channel -->
+    <section class="channel-counts" aria-label="My channels" th:unless="${#lists.isEmpty(channels)}">
+        <a class="channel-count card" th:each="cp : ${channels}"
+           th:href="@{/people(channel=${cp.channel().id})}"
+           th:classappend="${channel != null and cp.channel().id == channel} ? 'is-active'">
+            <span class="channel-count__name">
+                <svg class="pixel-icon" th:if="${cp.channel().privateChannel}" data-pixel="lock" aria-label="Private"></svg>
+                <span th:unless="${cp.channel().privateChannel}" class="channel-count__hash">#</span>
+                <span th:text="${cp.channel().name}">cse-221-lab</span>
+            </span>
+            <span class="channel-count__value tabular" th:text="${cp.count()}">12</span>
+            <span class="channel-count__label muted" th:text="${cp.channel().privateChannel} ? (${cp.count() == 1} ? 'member' : 'members') : (${cp.count() == 1} ? 'person has written' : 'people have written')">members</span>
+        </a>
+    </section>
+
+    <div class="section card empty-row" th:if="${#lists.isEmpty(channels)}">
+        You haven't created a channel yet. <a th:href="@{/channels/new}">Create one</a> and its people show up here.
+    </div>
+
+    <section class="section card" th:unless="${#lists.isEmpty(channels)}">
+        <div class="section__head">
+            <h2 th:text="${#lists.size(rows)} + (${#lists.size(rows) == 1} ? ' person' : ' people')">0 people</h2>
+        </div>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Person</th><th>Role</th><th>ID</th><th>Department</th><th>In my channels</th></tr></thead>
+                <tbody>
+                <tr th:each="row : ${rows}">
+                    <td><div class="cell-main">
+                        <a class="cell-link" th:href="@{/users/{id}(id=${row.user().id})}" th:text="${row.user().fullName}">Rafi Ahmed</a>
+                        <span th:text="${row.user().email}">rafi@bscse.uiu.ac.bd</span>
+                    </div></td>
+                    <td><span class="badge" th:classappend="'badge--' + ${row.user().role.name()}" th:text="${row.user().role.label}">Student</span></td>
+                    <td class="tabular" th:text="${row.user().studentId}">011221045</td>
+                    <td th:text="${row.user().departmentAndBatch}">CSE · 221</td>
+                    <td><span class="chip" th:each="name : ${row.channels()}" th:text="${name}">cse-221-lab</span></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(rows)}"><td colspan="5" class="empty-row">Nobody matches that search.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

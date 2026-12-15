@@ -50,14 +50,31 @@ public class ProfileController {
 
     // ---------- People list ----------
 
+    /**
+     * Admin: everyone on BondhuNet. Teacher: only the people in channels they created.
+     * Students and CRs don't have this page (they can still open a profile from a name in the chat).
+     */
     @GetMapping("/people")
-    public String people(@RequestParam(required = false, defaultValue = "") String q,
-                         @RequestParam(required = false) Role role, Model model) {
-        model.addAttribute("people", profileService.people(q, role));
+    public String people(@SessionAttribute(SessionKeys.USER_ID) Long userId,
+                         @RequestParam(required = false, defaultValue = "") String q,
+                         @RequestParam(required = false) Role role,
+                         @RequestParam(required = false) Long channel, Model model) {
+        User viewer = viewer(userId);
         model.addAttribute("q", q);
-        model.addAttribute("role", role);
-        model.addAttribute("allRoles", Role.values());
-        return "people";
+        if (Permissions.canSeeAllPeople(viewer.getRole())) {
+            model.addAttribute("people", profileService.people(q, role));
+            model.addAttribute("role", role);
+            model.addAttribute("allRoles", Role.values());
+            return "people";
+        }
+        if (Permissions.canSeeChannelPeople(viewer.getRole())) {
+            ProfileService.TeacherPeople view = profileService.channelPeople(viewer, q, channel);
+            model.addAttribute("channels", view.channels());
+            model.addAttribute("rows", view.people());
+            model.addAttribute("channel", channel);
+            return "people-teacher";
+        }
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "The People list is for admins and teachers.");
     }
 
     // ---------- View ----------

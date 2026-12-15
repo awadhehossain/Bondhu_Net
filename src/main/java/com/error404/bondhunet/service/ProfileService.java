@@ -2,6 +2,7 @@ package com.error404.bondhunet.service;
 
 import com.error404.bondhunet.dto.ProfileForm;
 import com.error404.bondhunet.entity.AuditLog;
+import com.error404.bondhunet.entity.Channel;
 import com.error404.bondhunet.entity.Role;
 import com.error404.bondhunet.entity.User;
 import com.error404.bondhunet.repository.AuditLogRepository;
@@ -11,7 +12,12 @@ import com.error404.bondhunet.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 /** Profiles: the People list, viewing a profile and editing it. */
@@ -19,6 +25,20 @@ import java.util.Optional;
 public class ProfileService {
 
     public record Activity(long messages, long channelsCreated) {
+    }
+
+    /** One channel a Teacher created, with its people (members if private, people who wrote if public). */
+    public record ChannelPeople(Channel channel, List<User> people) {
+        public int count() {
+            return people.size();
+        }
+    }
+
+    /** One person in the Teacher's channels, and which of those channels they are in. */
+    public record PersonRow(User user, List<String> channels) {
+    }
+
+    public record TeacherPeople(List<ChannelPeople> channels, List<PersonRow> people) {
     }
 
     private final UserRepository userRepository;
@@ -54,6 +74,48 @@ public class ProfileService {
         return userRepository.findById(profileId)
                 .filter(u -> viewer.isAdmin() || u.getId().equals(viewer.getId())
                         || (!u.isPendingApproval() && !u.isBlocked()));
+    }
+
+    /**
+     * The Teacher's view of People: only channels they created, how many people are in each,
+     * and a searchable list of those people (name, ID or department) with an optional channel filter.
+     */
+    @Transactional(readOnly = true)
+    public TeacherPeople channelPeople(User teacher, String query, Long channelFilter) {
+        List<ChannelPeople> channels = new ArrayList<>();
+        for (Channel channel : channelRepository.findByCreatedByIdOrderByNameAsc(teacher.getId())) {
+            List<User> people = new ArrayList<>(channel.isPrivateChannel()
+                    ? userRepository.findMembersOfChannel(channel.getId())
+                    : messageRepository.findPostersInChannel(channel.getId()));
+            people.removeIf(u -> u.getId().equals(teacher.getId()));
+            channels.add(new ChannelPeople(channel, people));
+        }
+
+        String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        Map<Long, PersonRow> rows = new LinkedHashMap<>();
+        for (ChannelPeople cp : channels) {
+            if (channelFilter != null && !channelFilter.equals(cp.channel().getId())) {
+                continue;
+            }
+            for (User u : cp.people()) {
+                if (!q.isEmpty() && !matches(u, q)) {
+                    continue;
+                }
+                rows.computeIfAbsent(u.getId(), id -> new PersonRow(u, new ArrayList<>()))
+                        .channels().add(cp.channel().getName());
+            }
+        }
+        List<PersonRow> people = new ArrayList<>(rows.values());
+        people.sort(Comparator.comparing(r -> r.user().getFullName(), String.CASE_INSENSITIVE_ORDER));
+        return new TeacherPeople(channels, people);
+    }
+
+    private static boolean matches(User u, String q) {
+        return contains(u.getFullName(), q) || contains(u.getStudentId(), q) || contains(u.getDepartment(), q);
+    }
+
+    private static boolean contains(String value, String q) {
+        return value != null && value.toLowerCase(Locale.ROOT).contains(q);
     }
 
     @Transactional(readOnly = true)

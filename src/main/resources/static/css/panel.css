@@ -233,6 +233,33 @@
 .person-card__text .muted { font-size: 13px; }
 .person-card .badge { justify-self: start; }
 
+/* ---------- Teacher: people in my channels ---------- */
+.channel-counts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.channel-count {
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px;
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 160ms var(--ease), transform 160ms var(--ease);
+}
+.channel-count:hover, .channel-count.is-active { border-color: var(--accent); transform: translateY(-2px); }
+.channel-count__name { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; min-width: 0; }
+.channel-count__name .pixel-icon { width: 14px; height: 14px; color: var(--accent); flex: none; }
+.channel-count__hash { color: var(--accent); }
+.channel-count__value { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+.channel-count__label { font-size: 12px; }
+.chip {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--tile);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 /* ---------- Profile ---------- */
 .profile { max-width: 980px; }
 .profile-head {

@@ -36,16 +36,16 @@ class PermissionsTest {
     void teachersPostAnywhereAndModerateTheirChannels() {
         assertTrue(Permissions.canPostNotice(Role.TEACHER, ME, SOMEONE_ELSE));
         assertTrue(Permissions.canCreatePublicChannel(Role.TEACHER));
-        assertTrue(Permissions.canDeleteMessage(Role.TEACHER, ME, SOMEONE_ELSE, ME));
-        assertFalse(Permissions.canDeleteMessage(Role.TEACHER, ME, SOMEONE_ELSE, SOMEONE_ELSE));
+        assertTrue(Permissions.canDeleteMessage(Role.TEACHER, ME, SOMEONE_ELSE, Role.STUDENT, ME));
+        assertFalse(Permissions.canDeleteMessage(Role.TEACHER, ME, SOMEONE_ELSE, Role.STUDENT, SOMEONE_ELSE));
         assertFalse(Permissions.can(Role.TEACHER, Task.MANAGE_USERS));
     }
 
     @Test
     void everyoneCanRemoveTheirOwnMessageOnly() {
-        assertTrue(Permissions.canDeleteMessage(Role.STUDENT, ME, ME, SOMEONE_ELSE));
-        assertFalse(Permissions.canDeleteMessage(Role.STUDENT, ME, SOMEONE_ELSE, ME));
-        assertFalse(Permissions.canDeleteMessage(Role.STUDENT, null, null, null));
+        assertTrue(Permissions.canDeleteMessage(Role.STUDENT, ME, ME, Role.STUDENT, SOMEONE_ELSE));
+        assertFalse(Permissions.canDeleteMessage(Role.STUDENT, ME, SOMEONE_ELSE, Role.STUDENT, ME));
+        assertFalse(Permissions.canDeleteMessage(Role.STUDENT, null, null, null, null));
     }
 
     @Test
@@ -53,7 +53,7 @@ class PermissionsTest {
         for (Task task : Task.values()) {
             assertTrue(Permissions.can(Role.ADMIN, task), task.name());
         }
-        assertTrue(Permissions.canDeleteMessage(Role.ADMIN, ME, SOMEONE_ELSE, SOMEONE_ELSE));
+        assertTrue(Permissions.canDeleteMessage(Role.ADMIN, ME, SOMEONE_ELSE, Role.ADMIN, SOMEONE_ELSE));
         assertTrue(Permissions.canSeeMembers(Role.ADMIN, ME, SOMEONE_ELSE));
     }
 
@@ -67,6 +67,25 @@ class PermissionsTest {
         for (Role role : Role.values()) {
             assertTrue(Permissions.can(role, Task.PROFILES), role.name());
         }
+    }
+
+    @Test
+    void nobodyButAnAdminCanRemoveAnAdminsMessage() {
+        // the admin wrote in the teacher's own channel: the teacher still can't remove it
+        assertFalse(Permissions.canDeleteMessage(Role.TEACHER, ME, SOMEONE_ELSE, Role.ADMIN, ME));
+        assertFalse(Permissions.canDeleteMessage(Role.CR, ME, SOMEONE_ELSE, Role.ADMIN, ME));
+        assertFalse(Permissions.canDeleteMessage(Role.STUDENT, ME, SOMEONE_ELSE, Role.ADMIN, ME));
+        assertTrue(Permissions.canDeleteMessage(Role.ADMIN, ME, SOMEONE_ELSE, Role.ADMIN, ME));
+    }
+
+    @Test
+    void peopleListIsForAdminsAndTeachersSeeTheirChannels() {
+        assertTrue(Permissions.canSeeAllPeople(Role.ADMIN));
+        assertFalse(Permissions.canSeeAllPeople(Role.TEACHER));
+        assertFalse(Permissions.canSeeAllPeople(Role.STUDENT));
+        assertTrue(Permissions.canSeeChannelPeople(Role.TEACHER));
+        assertFalse(Permissions.canSeeChannelPeople(Role.CR));
+        assertFalse(Permissions.canSeeChannelPeople(Role.STUDENT));
     }
 
     @Test

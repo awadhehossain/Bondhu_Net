@@ -41,7 +41,9 @@
             <a class="btn btn--ghost btn--small hide-sm" th:href="@{/app}">Dashboard</a>
             <a class="btn btn--ghost btn--small hide-sm" th:href="@{/notices}">Notices</a>
             <a class="btn btn--ghost btn--small hide-sm" th:href="@{/network}">Network</a>
-            <a class="btn btn--ghost btn--small hide-sm" th:href="@{/people}">People</a>
+            <!-- Admin: everyone. Teacher: people in the channels they created. -->
+            <a class="btn btn--ghost btn--small hide-sm" th:href="@{/people}"
+               th:if="${currentUser.admin or currentUser.role.name() == 'TEACHER'}">People</a>
             <a class="btn btn--ghost btn--small hide-sm topbar__admin" th:if="${currentUser.admin}" th:href="@{/admin}">Admin</a>
             <a class="topbar__me" th:href="@{/profile}" title="My profile">
                 <span class="avatar" th:text="${currentUser.initials}" aria-hidden="true">AH</span>

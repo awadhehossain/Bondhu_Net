@@ -14,7 +14,9 @@ import java.util.Set;
  *
  *                              Student  CR    Teacher  Admin
  *   Read and chat                 x      x       x       x
- *   See all profiles, edit own    x      x       x       x
+ *   Open profiles, edit own       x      x       x       x
+ *   People in own channels                       x
+ *   People list (everyone)                               x
  *   Join private with a code      x      x       x       x
  *   Post official notices                own     x       x
  *   Create private channels              x       x       x
@@ -28,14 +30,15 @@ public final class Permissions {
 
     public enum Task {
         CHAT("Read and chat in channels"),
-        PROFILES("See everyone's profile and edit their own"),
+        PROFILES("Open a profile from a name and edit their own"),
         JOIN_PRIVATE("Join private channels with a code"),
         POST_NOTICE("Post official notices"),
         CREATE_PRIVATE_CHANNEL("Create private channels"),
         CREATE_PUBLIC_CHANNEL("Create public channels"),
         SEE_MEMBERS("See who is in their channels"),
+        SEARCH_CHANNEL_PEOPLE("Search the people in all channels they created"),
         REMOVE_MESSAGES("Remove messages in their channels"),
-        MANAGE_USERS("Approve, block, change roles and edit profiles of users"),
+        MANAGE_USERS("See the People list; approve, block, change roles and edit profiles"),
         MANAGE_ALL_CHANNELS("See every channel (public and private), change or delete it");
 
         private final String label;
@@ -62,7 +65,7 @@ public final class Permissions {
                     Task.CREATE_PRIVATE_CHANNEL, Task.SEE_MEMBERS);
             case TEACHER -> EnumSet.of(Task.CHAT, Task.PROFILES, Task.JOIN_PRIVATE, Task.POST_NOTICE,
                     Task.CREATE_PRIVATE_CHANNEL, Task.CREATE_PUBLIC_CHANNEL, Task.SEE_MEMBERS,
-                    Task.REMOVE_MESSAGES);
+                    Task.SEARCH_CHANNEL_PEOPLE, Task.REMOVE_MESSAGES);
             case ADMIN -> EnumSet.allOf(Task.class);
         };
     }
@@ -99,14 +102,33 @@ public final class Permissions {
     }
 
     /**
-     * Everyone may remove their own message. Admin may remove any message.
-     * Teacher may remove messages in channels the teacher created.
+     * Who may remove a message:
+     * - an Admin: any message;
+     * - an Admin's message: only an Admin, even in a Teacher's own channel;
+     * - everyone else: their own messages, and a Teacher also others' messages in channels they created.
+     * (Messages can't be edited at all, so this is the only change anyone can make to a message.)
      */
-    public static boolean canDeleteMessage(Role role, Long userId, Long authorId, Long channelCreatorId) {
-        if (role == Role.ADMIN || Objects.equals(userId, authorId) && userId != null) {
+    public static boolean canDeleteMessage(Role role, Long userId, Long authorId, Role authorRole, Long channelCreatorId) {
+        if (role == Role.ADMIN) {
+            return true;
+        }
+        if (authorRole == Role.ADMIN) {
+            return false;
+        }
+        if (userId != null && userId.equals(authorId)) {
             return true;
         }
         return can(role, Task.REMOVE_MESSAGES) && isOwner(userId, channelCreatorId);
+    }
+
+    /** The full People list (everyone on BondhuNet) is for admins only. */
+    public static boolean canSeeAllPeople(Role role) {
+        return role == Role.ADMIN;
+    }
+
+    /** A Teacher sees, and can search, the people in the channels they created. */
+    public static boolean canSeeChannelPeople(Role role) {
+        return role == Role.TEACHER;
     }
 
     /** Admin: every channel. Teacher and CR: channels they created. */
