@@ -43,7 +43,9 @@ public final class ApiDtos {
     public record ResendResponse(String status, long retryInSeconds, String message) {
     }
 
-    public record StatsResponse(long users, long messages, long channels, long peersOnline) {
+    /** Landing-page numbers. students, teachers and classReps come from one GROUP BY role query. */
+    public record StatsResponse(long users, long students, long teachers, long classReps,
+                                long messages, long channels, long peersOnline) {
     }
 
     public record MessageView(Long id, String author, Long authorId, String content, String type,

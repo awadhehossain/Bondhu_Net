@@ -34,8 +34,16 @@
 
     <section class="stats" aria-label="Live numbers from MySQL">
         <div class="stat card">
-            <span class="stat__value tabular" th:text="${stats.users()}">0</span>
-            <span class="stat__label">Students</span>
+            <span class="stat__value tabular" th:text="${stats.students()}">0</span>
+            <span class="stat__label" th:text="${stats.students() == 1} ? 'Student' : 'Students'">Students</span>
+        </div>
+        <div class="stat card">
+            <span class="stat__value tabular" th:text="${stats.teachers()}">0</span>
+            <span class="stat__label" th:text="${stats.teachers() == 1} ? 'Teacher' : 'Teachers'">Teachers</span>
+        </div>
+        <div class="stat card">
+            <span class="stat__value tabular" th:text="${stats.classReps()}">0</span>
+            <span class="stat__label" th:text="${stats.classReps() == 1} ? 'Class representative' : 'Class representatives'">Class representatives</span>
         </div>
         <div class="stat card">
             <span class="stat__value tabular" th:text="${stats.messages()}">0</span>
