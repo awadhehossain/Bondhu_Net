@@ -13,8 +13,13 @@
         <h1 class="auth__title">Welcome back</h1>
         <p class="auth__subtitle muted">Step 1 of 2: your email and password. Then we'll text a 6-digit code to your phone.</p>
 
-        <div class="alert alert--error" role="alert" th:if="${loginError != null}" th:text="${loginError}">
-            That email and password don't match.
+        <div class="alert alert--error" role="alert" th:if="${loginError != null}">
+            <div>
+                <span th:text="${loginError}">That email and password don't match.</span>
+                <span class="alert__reason" th:if="${blockReason != null}">
+                    <strong>Reason:</strong> <span th:text="${blockReason}">Spam or advertising</span>
+                </span>
+            </div>
         </div>
         <div class="alert alert--info" role="status" th:if="${loginInfo != null and loginError == null}" th:text="${loginInfo}">
             Your request is with the admin.

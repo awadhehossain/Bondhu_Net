@@ -49,6 +49,7 @@
                     </td>
                     <td>
                         <span class="badge badge--blocked" th:if="${u.blocked}">Blocked</span>
+                        <span class="block-reason" th:if="${u.blocked and u.blockReason != null}" th:text="${u.blockReason}">Spam or advertising</span>
                         <span class="badge badge--pending" th:if="${!u.blocked and u.pendingApproval}">Waiting for approval</span>
                         <span class="badge badge--active" th:if="${!u.blocked and !u.pendingApproval}">Active</span>
                     </td>
@@ -71,9 +72,22 @@
                             <form th:if="${u.pendingApproval}" th:action="@{/admin/users/{id}/reject(id=${u.id})}" method="post">
                                 <button class="btn btn--ghost btn--tiny" type="submit" title="Removes this account so the person can sign up again">Reject</button>
                             </form>
-                            <form th:if="${!u.blocked and !u.admin and !u.pendingApproval}" th:action="@{/admin/users/{id}/block(id=${u.id})}" method="post">
-                                <button class="btn btn--danger btn--tiny" type="submit">Block</button>
-                            </form>
+                            <!-- Block: the admin must choose a reason; the user sees it when they try to log in -->
+                            <details class="block-menu" th:if="${!u.blocked and !u.admin and !u.pendingApproval}">
+                                <summary class="btn btn--danger btn--tiny">Block</summary>
+                                <form class="block-menu__panel card" th:action="@{/admin/users/{id}/block(id=${u.id})}" method="post">
+                                    <strong th:text="'Block ' + ${u.fullName}">Block Rafi Ahmed</strong>
+                                    <label class="label-sm" th:for="'reason-' + ${u.id}">Reason (shown to them at login)</label>
+                                    <select class="select select--tiny" th:id="'reason-' + ${u.id}" name="reason" required>
+                                        <option value="" selected disabled>Choose a reason…</option>
+                                        <option th:each="r : ${blockReasons}" th:value="${r}" th:text="${r.label}">Spam or advertising</option>
+                                    </select>
+                                    <label class="label-sm" th:for="'note-' + ${u.id}">Note <span class="muted">(needed for "Other")</span></label>
+                                    <input class="input input--small" th:id="'note-' + ${u.id}" name="note" maxlength="150"
+                                           placeholder="e.g. posted ads in #general 5 times">
+                                    <button class="btn btn--danger btn--tiny" type="submit">Block account</button>
+                                </form>
+                            </details>
                             <form th:if="${u.blocked}" th:action="@{/admin/users/{id}/unblock(id=${u.id})}" method="post">
                                 <button class="btn btn--ghost btn--tiny" type="submit">Unblock</button>
                             </form>

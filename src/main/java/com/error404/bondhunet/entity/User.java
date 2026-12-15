@@ -61,6 +61,10 @@ public class User {
     @Column(nullable = false)
     private boolean blocked;
 
+    /** Why the admin blocked this account; shown to the user on the login page. Cleared on unblock. */
+    @Column(name = "block_reason", length = 200)
+    private String blockReason;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Theme theme = Theme.DARK;
@@ -134,6 +138,9 @@ public class User {
     public void setRequestedRole(Role requestedRole) { this.requestedRole = requestedRole; }
 
     public boolean isBlocked() { return blocked; }
+
+    public String getBlockReason() { return blockReason; }
+    public void setBlockReason(String blockReason) { this.blockReason = blockReason; }
     public void setBlocked(boolean blocked) { this.blocked = blocked; }
 
     /** True while a Teacher or CR request waits for an admin. */

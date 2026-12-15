@@ -38,6 +38,10 @@ public class AuthInterceptor implements HandlerInterceptor {
             }
             // Deleted, blocked or not approved: end the session.
             session.invalidate();
+            if (user.isPresent() && user.get().isBlocked() && user.get().getBlockReason() != null) {
+                // A fresh session carries the reason to the login page, once
+                request.getSession(true).setAttribute(SessionKeys.BLOCKED_REASON, user.get().getBlockReason());
+            }
             String target = user.isEmpty() ? "/login"
                     : user.get().isBlocked() ? "/login?blocked" : "/login?pending";
             return deny(request, response, target);

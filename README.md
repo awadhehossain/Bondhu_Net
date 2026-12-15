@@ -106,7 +106,11 @@ home-page counts all treat such an account as "not approved yet".
 
 **Admin panel (/admin):**
 - **Overview:** counts from MySQL, requests waiting for approval, recent admin actions
-- **Users:** search, approve or reject requests, change role, block or unblock (a blocked user is logged out on the next click)
+- **Users:** search, approve or reject requests, change role, block or unblock. **Blocking needs a reason**
+  chosen from a list (spam, harassment, fake identity, false notices, shared account, left the university, or
+  "Other" with a note; `entity/BlockReason`). It is saved in `users.block_reason` and in the audit log. A blocked
+  user is logged out on the next click, and the login page says *"Login failed: this account was blocked by the
+  admin"* with the **reason**. Unblocking clears it.
 - **Channels:** make private or public, new join code, delete with its messages
 - The admin's dashboard lists **every channel, public and private**, and the admin can read and post in a
   private channel without its join code (marked *Admin view*). The join code is shown to the admin and to the
@@ -138,7 +142,7 @@ Other roles opening `/admin` get the pixel **403** page.
 - **/network** page: the live panel plus every laptop seen, from the `peers` table
 - **CSRF protection:** every form carries a hidden `_csrf` token and JavaScript sends it as `X-CSRF-Token`;
   a POST without it gets 403 (`config/CsrfTokens`, `CsrfFormFields`, `CsrfInterceptor`)
-- **Unit tests** in `src/test`: phone numbers, university email check, batch from ID, role rules, CSRF.
+- **Unit tests** in `src/test`: phone numbers, university email check, batch from ID, block reasons, role rules, CSRF.
   Run them in IntelliJ (right-click `src/test/java` → Run 'All Tests') or with `mvn test`.
 
 ### Phase 2 demo (about 4 minutes)
@@ -152,7 +156,8 @@ Other roles opening `/admin` get the pixel **403** page.
 4. As the teacher, post a notice in `#cse-notice` → it gets the **Notice** badge and appears on **/notices**.
 5. Log in as the CR → in `batch-chat` (the CR created it) the "Send as an official notice" box appears;
    in `#cse-notice` it doesn't, and the server would refuse it anyway.
-6. As admin, block a user → that user is logged out on the next click and can't log in.
+6. As admin, **Block** a user → choose a reason (e.g. *Spam or advertising*) and add a note → that user is logged
+   out on the next click, and their login shows "blocked by the admin" with the reason.
 7. Log out → **Forgot password?** → email → code from the console → new password → log in with it.
 8. Open **People** → click a classmate's profile; their mobile number isn't shown. Open your own → **Edit profile**.
 9. Open **/admin** as a student → 403 page.

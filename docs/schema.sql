@@ -17,6 +17,7 @@ CREATE TABLE users (
   role ENUM('STUDENT','CR','TEACHER','ADMIN') NOT NULL DEFAULT 'STUDENT',
   requested_role ENUM('STUDENT','CR','TEACHER','ADMIN') NULL,  -- Teacher/CR sign-up waiting for admin approval
   blocked BIT NOT NULL DEFAULT 0,                              -- blocked users can't log in
+  block_reason VARCHAR(200),                                   -- chosen by the admin; shown on the login page
   password_hash VARCHAR(100) NOT NULL,
   theme ENUM('DARK','LIGHT') NOT NULL DEFAULT 'DARK',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP

@@ -1,6 +1,7 @@
 package com.error404.bondhunet.controller;
 
 import com.error404.bondhunet.config.SessionKeys;
+import com.error404.bondhunet.entity.BlockReason;
 import com.error404.bondhunet.entity.Channel;
 import com.error404.bondhunet.entity.Role;
 import com.error404.bondhunet.entity.User;
@@ -67,6 +68,7 @@ public class AdminController {
         model.addAttribute("users", userService.search(q));
         model.addAttribute("q", q);
         model.addAttribute("allRoles", Role.values());
+        model.addAttribute("blockReasons", BlockReason.values());
         model.addAttribute("meId", adminId);
         model.addAttribute("tab", "users");
         return "admin/users";
@@ -93,14 +95,16 @@ public class AdminController {
 
     @PostMapping("/users/{id}/block")
     public String block(@SessionAttribute(SessionKeys.USER_ID) Long adminId, @PathVariable Long id,
+                        @RequestParam(required = false) BlockReason reason,
+                        @RequestParam(required = false) String note,
                         @RequestParam(required = false) String back, RedirectAttributes flash) {
-        return act(flash, back, () -> adminService.setBlocked(admin(adminId), id, true));
+        return act(flash, back, () -> adminService.block(admin(adminId), id, reason, note));
     }
 
     @PostMapping("/users/{id}/unblock")
     public String unblock(@SessionAttribute(SessionKeys.USER_ID) Long adminId, @PathVariable Long id,
                           @RequestParam(required = false) String back, RedirectAttributes flash) {
-        return act(flash, back, () -> adminService.setBlocked(admin(adminId), id, false));
+        return act(flash, back, () -> adminService.unblock(admin(adminId), id));
     }
 
     // ---------- Channels ----------

@@ -13,6 +13,9 @@ public final class SessionKeys {
     public static final String RESET_USER_ID = "resetUid";
     public static final String RESET_UNTIL = "resetUntil";
 
+    /** One-time message for the login page: why the admin blocked the account that was just logged out. */
+    public static final String BLOCKED_REASON = "blockedReason";
+
     /** HttpSession attribute holding this session's CSRF token. */
     public static final String CSRF_TOKEN = "csrf";
 

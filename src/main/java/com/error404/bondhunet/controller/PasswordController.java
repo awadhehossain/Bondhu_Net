@@ -57,7 +57,9 @@ public class PasswordController {
         if (user.isEmpty()) {
             errors.rejectValue("email", "unknown", "No BondhuNet account uses this email.");
         } else if (user.get().isBlocked()) {
-            errors.rejectValue("email", "blocked", "This account is blocked by the admin.");
+            String reason = user.get().getBlockReason();
+            errors.rejectValue("email", "blocked", "This account was blocked by the admin."
+                    + (reason == null ? "" : " Reason: " + reason));
         } else if (user.get().isPendingApproval()) {
             errors.rejectValue("email", "pending", "This account is still waiting for admin approval.");
         }

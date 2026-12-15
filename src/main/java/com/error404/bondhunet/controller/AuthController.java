@@ -1,6 +1,7 @@
 package com.error404.bondhunet.controller;
 
 import com.error404.bondhunet.config.AuthProperties;
+import com.error404.bondhunet.config.SessionKeys;
 import com.error404.bondhunet.dto.LoginForm;
 import com.error404.bondhunet.dto.PendingAuth;
 import com.error404.bondhunet.dto.RegisterForm;
@@ -124,11 +125,17 @@ public class AuthController {
     public String loginPage(@RequestParam(required = false) String next,
                             @RequestParam(required = false) String blocked,
                             @RequestParam(required = false) String pending,
-                            @RequestParam(required = false) String reset, Model model) {
+                            @RequestParam(required = false) String reset, Model model,
+                            HttpServletRequest request) {
         model.addAttribute("form", new LoginForm());
         model.addAttribute("next", safeNext(next));
         if (blocked != null) {
-            model.addAttribute("loginError", "Your account was blocked by the admin.");
+            model.addAttribute("loginError", "You were logged out: your account was blocked by the admin.");
+            HttpSession session = request.getSession(false);
+            if (session != null && session.getAttribute(SessionKeys.BLOCKED_REASON) instanceof String reason) {
+                model.addAttribute("blockReason", reason);
+                session.removeAttribute(SessionKeys.BLOCKED_REASON);
+            }
         }
         if (pending != null) {
             model.addAttribute("loginInfo",
@@ -154,7 +161,8 @@ public class AuthController {
             return "login";
         }
         if (user.get().isBlocked()) {
-            model.addAttribute("loginError", "This account is blocked by the admin.");
+            model.addAttribute("loginError", "Login failed: this account was blocked by the admin.");
+            model.addAttribute("blockReason", user.get().getBlockReason());
             return "login";
         }
         if (user.get().isPendingApproval()) {

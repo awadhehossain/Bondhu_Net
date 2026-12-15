@@ -1,6 +1,7 @@
 package com.error404.bondhunet.service;
 
 import com.error404.bondhunet.entity.AuditLog;
+import com.error404.bondhunet.entity.BlockReason;
 import com.error404.bondhunet.entity.Channel;
 import com.error404.bondhunet.entity.Role;
 import com.error404.bondhunet.entity.User;
@@ -122,21 +123,43 @@ public class AdminService {
         return user.getFullName() + " is now a " + newRole.getLabel() + ".";
     }
 
+    /** Blocks an account. A reason is required; the user sees it when they try to log in. */
     @Transactional
-    public String setBlocked(User admin, Long userId, boolean blocked) {
+    public String block(User admin, Long userId, BlockReason reason, String note) {
         User user = find(userId);
+        checkCanChangeBlock(admin, user);
+        if (user.getRole() == Role.ADMIN) {
+            throw new NotAllowedException("Admins can't be blocked. Change their role first.");
+        }
+        String text;
+        try {
+            text = BlockReason.describe(reason, note);
+        } catch (IllegalArgumentException e) {
+            throw new NotAllowedException(e.getMessage());
+        }
+        user.setBlocked(true);
+        user.setBlockReason(text);
+        log(admin, "BLOCK_USER", user.getFullName() + " (" + user.getEmail() + "). Reason: " + text);
+        return user.getFullName() + " is blocked and can't log in. Reason shown to them: " + text;
+    }
+
+    @Transactional
+    public String unblock(User admin, Long userId) {
+        User user = find(userId);
+        checkCanChangeBlock(admin, user);
+        user.setBlocked(false);
+        user.setBlockReason(null);
+        log(admin, "UNBLOCK_USER", user.getFullName() + " (" + user.getEmail() + ")");
+        return user.getFullName() + " can log in again.";
+    }
+
+    private static void checkCanChangeBlock(User admin, User user) {
         if (user.getId().equals(admin.getId())) {
             throw new NotAllowedException("You can't block yourself.");
         }
         if (user.isPendingApproval()) {
             throw new NotAllowedException("Approve or reject " + user.getFullName() + "'s request first.");
         }
-        if (blocked && user.getRole() == Role.ADMIN) {
-            throw new NotAllowedException("Admins can't be blocked. Change their role first.");
-        }
-        user.setBlocked(blocked);
-        log(admin, blocked ? "BLOCK_USER" : "UNBLOCK_USER", user.getFullName() + " (" + user.getEmail() + ")");
-        return user.getFullName() + (blocked ? " is blocked and can't log in." : " can log in again.");
     }
 
     // ---------- Channels ----------
