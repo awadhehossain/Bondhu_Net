@@ -46,6 +46,11 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     @Query("select m from Message m join fetch m.channel where m.id = :id")
     Optional<Message> findWithChannel(@Param("id") Long id);
 
+    /** Keeps a removed user's old messages (author name is copied) but drops the link to the account. */
+    @Modifying
+    @Query("update Message m set m.author = null where m.author.id = :userId")
+    int detachAuthor(@Param("userId") Long userId);
+
     @Modifying
     @Query("delete from Message m where m.channel.id = :channelId")
     int deleteAllInChannel(@Param("channelId") Long channelId);

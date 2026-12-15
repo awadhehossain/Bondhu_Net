@@ -74,6 +74,9 @@
                     </label>
                 </div>
                 <span class="field-error" th:if="${#fields.hasErrors('role')}" th:errors="*{role}"></span>
+                <span class="field-hint muted" th:unless="${#fields.hasErrors('role')}">
+                    Teacher and Class representative accounts go to the admin first. You can log in once it's approved.
+                </span>
             </fieldset>
 
             <div class="auth__row">

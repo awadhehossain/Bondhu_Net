@@ -24,7 +24,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
      * SELECT role, COUNT(*) FROM users GROUP BY role
      * Each row is [Role, Long].
      */
-    @Query("select u.role, count(u) from User u group by u.role")
+    /** Role counts for the home page. Teacher/CR requests waiting for the admin aren't counted. */
+    @Query("select u.role, count(u) from User u where u.requestedRole is null group by u.role")
     List<Object[]> countGroupedByRole();
 
     long countByRole(com.error404.bondhunet.entity.Role role);

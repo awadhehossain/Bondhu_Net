@@ -23,7 +23,7 @@ public enum Role {
         return label;
     }
 
-    /** Teacher and CR sign-ups wait for an admin to approve them. */
+    /** Teacher and CR sign-ups are requests: the account can't log in until an admin approves it. */
     public boolean needsApproval() {
         return this == CR || this == TEACHER;
     }

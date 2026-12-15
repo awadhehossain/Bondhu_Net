@@ -91,13 +91,20 @@ Private channel **#batch-chat** join code: **`404404`**
 Everyone can remove their own messages. The rules live in one class, `service/Permissions.java`,
 and every controller checks them on the server; hiding a button is never the only protection.
 
-**How accounts get their role:** nobody can sign up as Admin. A Teacher or CR sign-up starts as a
-Student with a request waiting; the admin approves or rejects it on **/admin**. Until then the
-dashboard shows "waiting for admin approval".
+**How accounts get their role:** nobody can sign up as Admin. Students can log in right after the
+6-digit code. A **Teacher or CR sign-up is a request to the admin**: after the code, the account is
+saved but can't log in. The admin sees it under *Waiting for approval* on **/admin**:
+- **Approve** → the account gets its role, can log in with every feature of that role, and gets an SMS
+  ("your Teacher account is approved").
+- **Reject** → the account is removed, so the person can sign up again with the right role.
+
+While a request waits, `role` stays `STUDENT` in MySQL only as a safe placeholder (no extra rights) and
+`requested_role` holds what was asked for. The login page, every page request (`AuthInterceptor`) and the
+home-page counts all treat such an account as "not approved yet".
 
 **Admin panel (/admin):**
 - **Overview:** counts from MySQL, requests waiting for approval, recent admin actions
-- **Users:** search, change role, approve or reject, block or unblock (a blocked user is logged out on the next click)
+- **Users:** search, approve or reject requests, change role, block or unblock (a blocked user is logged out on the next click)
 - **Channels:** make private or public, new join code, delete with its messages
 - **Roles:** the task table above
 
@@ -116,10 +123,11 @@ Other roles opening `/admin` get the pixel **403** page.
 ### Phase 2 demo (about 4 minutes)
 
 1. Log in as **admin@uiu.ac.bd** → **Admin** button in the top bar → Overview shows the counts.
-2. In a private window, sign up a new account as **Teacher**. Its dashboard says "waiting for admin approval",
-   and it has no **New channel** button.
-3. Back as admin → approve it → the audit log shows `APPROVE_ROLE`. The new teacher refreshes and now has
-   **New channel** and "Send as an official notice".
+2. In a private window, sign up a new account as **Teacher**. After the code it says "Request sent to the admin",
+   and logging in is refused: "waiting for admin approval".
+3. Back as admin → the request is under *Waiting for approval* → **Approve**. The audit log shows `APPROVE_ROLE`,
+   and the console shows the approval SMS. The new teacher logs in and has **New channel** and
+   "Send as an official notice".
 4. As the teacher, post a notice in `#cse-notice` → it gets the **Notice** badge and appears on **/notices**.
 5. Log in as the CR → in `batch-chat` (the CR created it) the "Send as an official notice" box appears;
    in `#cse-notice` it doesn't, and the server would refuse it anyway.

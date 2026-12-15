@@ -30,16 +30,19 @@ public class AdminService {
     private final ChannelMemberRepository memberRepository;
     private final MessageRepository messageRepository;
     private final ChannelService channelService;
+    private final SmsService smsService;
 
     public AdminService(UserRepository userRepository, AuditLogRepository auditLogRepository,
                         ChannelRepository channelRepository, ChannelMemberRepository memberRepository,
-                        MessageRepository messageRepository, ChannelService channelService) {
+                        MessageRepository messageRepository, ChannelService channelService,
+                        SmsService smsService) {
         this.userRepository = userRepository;
         this.auditLogRepository = auditLogRepository;
         this.channelRepository = channelRepository;
         this.memberRepository = memberRepository;
         this.messageRepository = messageRepository;
         this.channelService = channelService;
+        this.smsService = smsService;
     }
 
     @Transactional(readOnly = true)
@@ -60,6 +63,7 @@ public class AdminService {
         return auditLogRepository.findTop10ByOrderByIdDesc();
     }
 
+    /** The Teacher / CR request is accepted: the account gets its role and can log in. */
     @Transactional
     public String approve(User admin, Long userId) {
         User user = find(userId);
@@ -70,9 +74,15 @@ public class AdminService {
         user.setRole(requested);
         user.setRequestedRole(null);
         log(admin, "APPROVE_ROLE", user.getFullName() + " is now " + requested.getLabel());
-        return user.getFullName() + " is now a " + requested.getLabel() + ".";
+        smsService.sendText(user.getPhone(), "BondhuNet: your " + requested.getLabel()
+                + " account is approved. You can log in now.");
+        return user.getFullName() + " is now a " + requested.getLabel() + " and can log in.";
     }
 
+    /**
+     * The request is turned down: the account is removed, so its email, phone and ID are free
+     * and the person can sign up again with the right role.
+     */
     @Transactional
     public String reject(User admin, Long userId) {
         User user = find(userId);
@@ -80,9 +90,13 @@ public class AdminService {
         if (requested == null) {
             throw new NotAllowedException(user.getFullName() + " has no request waiting.");
         }
-        user.setRequestedRole(null);
-        log(admin, "REJECT_ROLE", user.getFullName() + " asked for " + requested.getLabel());
-        return "Request rejected. " + user.getFullName() + " stays a " + user.getRole().getLabel() + ".";
+        messageRepository.detachAuthor(user.getId());
+        memberRepository.deleteAllOfUser(user.getId());
+        channelRepository.detachCreator(user.getId());
+        userRepository.delete(user);
+        log(admin, "REJECT_ROLE", user.getFullName() + " (" + user.getEmail() + ") asked for "
+                + requested.getLabel() + "; account removed");
+        return "Request rejected. " + user.getFullName() + "'s account was removed, so they can sign up again.";
     }
 
     @Transactional
@@ -93,6 +107,9 @@ public class AdminService {
         User user = find(userId);
         if (user.getId().equals(admin.getId())) {
             throw new NotAllowedException("You can't change your own role.");
+        }
+        if (user.isPendingApproval()) {
+            throw new NotAllowedException("Approve or reject " + user.getFullName() + "'s request first.");
         }
         if (user.getRole() == Role.ADMIN && newRole != Role.ADMIN
                 && userRepository.countByRole(Role.ADMIN) <= 1) {
@@ -110,6 +127,9 @@ public class AdminService {
         User user = find(userId);
         if (user.getId().equals(admin.getId())) {
             throw new NotAllowedException("You can't block yourself.");
+        }
+        if (user.isPendingApproval()) {
+            throw new NotAllowedException("Approve or reject " + user.getFullName() + "'s request first.");
         }
         if (blocked && user.getRole() == Role.ADMIN) {
             throw new NotAllowedException("Admins can't be blocked. Change their role first.");

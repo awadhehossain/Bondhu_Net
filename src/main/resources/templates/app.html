@@ -69,11 +69,6 @@
         <div class="alert alert--success feed__welcome" role="status" th:if="${notice != null}" th:text="${notice}">Done.</div>
         <div class="alert alert--error feed__welcome" role="alert" th:if="${error != null}" th:text="${error}">Not allowed.</div>
 
-        <div class="alert alert--info feed__welcome" th:if="${currentUser.pendingApproval}">
-            Your request to be a <strong th:text="${currentUser.requestedRole.label}">Teacher</strong> is waiting
-            for admin approval. Until then you can use BondhuNet as a student.
-        </div>
-
         <div class="alert alert--success feed__welcome" th:if="${welcome}">
             Account created and saved to MySQL. Welcome, <strong th:text="${currentUser.fullName}">Name</strong>!
         </div>

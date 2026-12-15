@@ -14,6 +14,10 @@ public interface ChannelMemberRepository extends JpaRepository<ChannelMember, Ch
     long countByChannelId(Long channelId);
 
     @Modifying
+    @Query("delete from ChannelMember m where m.userId = :userId")
+    int deleteAllOfUser(@Param("userId") Long userId);
+
+    @Modifying
     @Query("delete from ChannelMember m where m.channelId = :channelId")
     int deleteAllInChannel(@Param("channelId") Long channelId);
 }

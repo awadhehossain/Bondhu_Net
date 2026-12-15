@@ -40,15 +40,20 @@
                             <span th:text="${u.email} + ' · ' + ${u.studentId} + ' · ' + ${u.department} + ' ' + ${u.batch}">email · ID · CSE 221</span>
                         </div>
                     </td>
-                    <td><span class="badge" th:classappend="'badge--' + ${u.role.name()}" th:text="${u.role.label}">Student</span></td>
+                    <td>
+                        <!-- A request shows the role it asks for; it has no rights until approved -->
+                        <span class="badge" th:if="${u.pendingApproval}" th:classappend="'badge--' + ${u.requestedRole.name()}"
+                              th:text="${u.requestedRole.label}">Teacher</span>
+                        <span class="badge" th:unless="${u.pendingApproval}" th:classappend="'badge--' + ${u.role.name()}"
+                              th:text="${u.role.label}">Student</span>
+                    </td>
                     <td>
                         <span class="badge badge--blocked" th:if="${u.blocked}">Blocked</span>
-                        <span class="badge badge--pending" th:if="${!u.blocked and u.pendingApproval}"
-                              th:text="'Wants ' + ${u.requestedRole.label}">Wants Teacher</span>
+                        <span class="badge badge--pending" th:if="${!u.blocked and u.pendingApproval}">Waiting for approval</span>
                         <span class="badge badge--active" th:if="${!u.blocked and !u.pendingApproval}">Active</span>
                     </td>
                     <td>
-                        <form class="inline-form" th:if="${u.id != meId}" th:action="@{/admin/users/{id}/role(id=${u.id})}" method="post">
+                        <form class="inline-form" th:if="${u.id != meId and !u.pendingApproval}" th:action="@{/admin/users/{id}/role(id=${u.id})}" method="post">
                             <label class="sr-only" th:for="'role-' + ${u.id}">Role</label>
                             <select class="select select--tiny" th:id="'role-' + ${u.id}" name="role">
                                 <option th:each="r : ${allRoles}" th:value="${r}" th:text="${r.label}"
@@ -56,7 +61,7 @@
                             </select>
                             <button class="btn btn--ghost btn--tiny" type="submit">Save</button>
                         </form>
-                        <span class="muted" th:if="${u.id == meId}">—</span>
+                        <span class="muted" th:if="${u.id == meId or u.pendingApproval}">—</span>
                     </td>
                     <td>
                         <div class="actions" th:if="${u.id != meId}">
@@ -64,9 +69,9 @@
                                 <button class="btn btn--ok btn--tiny" type="submit">Approve</button>
                             </form>
                             <form th:if="${u.pendingApproval}" th:action="@{/admin/users/{id}/reject(id=${u.id})}" method="post">
-                                <button class="btn btn--ghost btn--tiny" type="submit">Reject</button>
+                                <button class="btn btn--ghost btn--tiny" type="submit" title="Removes this account so the person can sign up again">Reject</button>
                             </form>
-                            <form th:if="${!u.blocked and !u.admin}" th:action="@{/admin/users/{id}/block(id=${u.id})}" method="post">
+                            <form th:if="${!u.blocked and !u.admin and !u.pendingApproval}" th:action="@{/admin/users/{id}/block(id=${u.id})}" method="post">
                                 <button class="btn btn--danger btn--tiny" type="submit">Block</button>
                             </form>
                             <form th:if="${u.blocked}" th:action="@{/admin/users/{id}/unblock(id=${u.id})}" method="post">

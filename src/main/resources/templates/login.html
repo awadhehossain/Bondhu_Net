@@ -16,6 +16,9 @@
         <div class="alert alert--error" role="alert" th:if="${loginError != null}" th:text="${loginError}">
             That email and password don't match.
         </div>
+        <div class="alert alert--info" role="status" th:if="${loginInfo != null and loginError == null}" th:text="${loginInfo}">
+            Your request is with the admin.
+        </div>
 
         <form th:action="@{/login}" th:object="${form}" method="post" novalidate>
             <input type="hidden" name="next" th:value="${next}">

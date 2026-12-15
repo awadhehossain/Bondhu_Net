@@ -123,11 +123,16 @@ public class AuthController {
 
     @GetMapping("/login")
     public String loginPage(@RequestParam(required = false) String next,
-                            @RequestParam(required = false) String blocked, Model model) {
+                            @RequestParam(required = false) String blocked,
+                            @RequestParam(required = false) String pending, Model model) {
         model.addAttribute("form", new LoginForm());
         model.addAttribute("next", safeNext(next));
         if (blocked != null) {
             model.addAttribute("loginError", "Your account was blocked by the admin.");
+        }
+        if (pending != null) {
+            model.addAttribute("loginInfo",
+                    "Your request is with the admin. You can log in here once it's approved.");
         }
         return "login";
     }
@@ -147,6 +152,11 @@ public class AuthController {
         }
         if (user.get().isBlocked()) {
             model.addAttribute("loginError", "This account is blocked by the admin.");
+            return "login";
+        }
+        if (user.get().isPendingApproval()) {
+            model.addAttribute("loginError", "Your " + user.get().getRequestedRole().getLabel()
+                    + " account is waiting for admin approval. You can log in once it's approved.");
             return "login";
         }
         authFlow.startLogin(user.get(), safeNext(next), request.getSession(true));

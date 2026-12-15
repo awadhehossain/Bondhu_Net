@@ -66,8 +66,15 @@ public class UserService {
         user.setDepartment(pending.department());
         user.setBatch(pending.batch());
         Role chosen = pending.role() == null ? Role.STUDENT : pending.role();
-        user.setRole(Role.STUDENT);
-        user.setRequestedRole(chosen.needsApproval() ? chosen : null);
+        if (chosen.needsApproval()) {
+            // A request for the admin. The account can't log in while requested_role is set;
+            // role stays STUDENT only as a safe placeholder until the admin approves.
+            user.setRole(Role.STUDENT);
+            user.setRequestedRole(chosen);
+        } else {
+            user.setRole(chosen);
+            user.setRequestedRole(null);
+        }
         user.setPasswordHash(pending.passwordHash());
         user.setTheme(pending.theme() == null ? Theme.DARK : pending.theme());
         return userRepository.save(user);

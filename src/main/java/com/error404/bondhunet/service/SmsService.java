@@ -71,13 +71,22 @@ public class SmsService {
         pool.submit(() -> send(phone, text));
     }
 
+    /** A plain message, e.g. "your Teacher account is approved". In dev mode it's only printed. */
+    public void sendText(String phone, String text) {
+        if (!isEnabled()) {
+            log.warn("[DEV MODE] SMS is off, so nothing was sent. Message for {}: {}", phone, text);
+            return;
+        }
+        pool.submit(() -> send(phone, text));
+    }
+
     private void send(String phone, String text) {
         try {
             HttpResponse<String> response = props.isAndroidGateway()
                     ? sendViaAndroidGateway(phone, text)
                     : sendViaHttpGet(phone, text);
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                log.info("Sent a code by SMS to {} ({}) on thread {}",
+                log.info("Sent an SMS to {} ({}) on thread {}",
                         PhoneNumbers.mask(phone), props.mode(), Thread.currentThread().getName());
             } else {
                 log.error("SMS gateway answered HTTP {} for {}: {}",

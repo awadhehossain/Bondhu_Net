@@ -110,10 +110,15 @@ public class AuthFlowService {
                 return fail(Status.CONFLICT, "This email, phone or ID was just registered. Please log in.", "/login");
             }
             user = userService.createVerified(pending);
-            subtitle = "Welcome to BondhuNet, " + user.getFirstName() + ". Your account is ready.";
             if (user.isPendingApproval()) {
-                subtitle += " Your " + user.getRequestedRole().getLabel() + " request is waiting for admin approval.";
+                // Teacher / CR: the request goes to the admin and nobody is logged in yet
+                session.removeAttribute(PENDING_KEY);
+                return new VerifyOutcome(Status.VERIFIED, "Request sent to the admin",
+                        "Your " + user.getRequestedRole().getLabel() + " account is saved. You can log in "
+                                + "as soon as the admin approves it, and we'll text you when that happens.",
+                        "/login?pending", null, user.getTheme());
             }
+            subtitle = "Welcome to BondhuNet, " + user.getFirstName() + ". Your account is ready.";
             redirect = "/app?welcome";
         } else {
             Optional<User> existing = userService.findById(pending.userId());

@@ -39,7 +39,7 @@
         <div class="section__head">
             <div>
                 <h2 id="pending-title">Waiting for approval</h2>
-                <p>People who signed up as Teacher or Class representative. Until you approve, they use BondhuNet as students.</p>
+                <p>New Teacher and Class representative accounts. They can't log in until you approve. Rejecting removes the account so they can sign up again.</p>
             </div>
         </div>
         <div class="table-wrap">
@@ -59,7 +59,7 @@
                             </form>
                             <form th:action="@{/admin/users/{id}/reject(id=${u.id})}" method="post">
                                 <input type="hidden" name="back" value="overview">
-                                <button class="btn btn--ghost btn--tiny" type="submit">Reject</button>
+                                <button class="btn btn--ghost btn--tiny" type="submit" title="Removes this account so the person can sign up again">Reject</button>
                             </form>
                         </div>
                     </td>

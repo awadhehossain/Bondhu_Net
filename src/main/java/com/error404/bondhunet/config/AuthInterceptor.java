@@ -33,12 +33,14 @@ public class AuthInterceptor implements HandlerInterceptor {
         Object id = session == null ? null : session.getAttribute(SessionKeys.USER_ID);
         if (id instanceof Long userId) {
             Optional<User> user = userService.findById(userId);
-            if (user.isPresent() && !user.get().isBlocked()) {
+            if (user.isPresent() && !user.get().isBlocked() && !user.get().isPendingApproval()) {
                 return true;
             }
-            // Deleted or blocked while logged in: end the session.
+            // Deleted, blocked or not approved: end the session.
             session.invalidate();
-            return deny(request, response, user.isPresent() ? "/login?blocked" : "/login");
+            String target = user.isEmpty() ? "/login"
+                    : user.get().isBlocked() ? "/login?blocked" : "/login?pending";
+            return deny(request, response, target);
         }
         return deny(request, response, null);
     }
