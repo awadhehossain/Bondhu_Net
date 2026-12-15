@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Roles · Admin', 'panel')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="panel">
+    <div class="panel__head">
+        <div>
+            <h1>Roles and their tasks</h1>
+            <p>Each role has a fixed set of tasks. The server checks these rules on every action.</p>
+        </div>
+        <nav th:replace="~{admin/tabs :: tabs}"></nav>
+    </div>
+
+    <section class="section card">
+        <div class="table-wrap">
+            <table class="table matrix">
+                <thead>
+                <tr>
+                    <th>Task</th>
+                    <th th:each="r : ${roles}" th:text="${r.label}">Student</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="t : ${tasks}">
+                    <td th:text="${t.label}">Read and chat in channels</td>
+                    <td th:each="r : ${roles}">
+                        <span class="yes" th:if="${matrix.get(r).contains(t)}" aria-label="Yes">✓</span>
+                        <span class="no" th:unless="${matrix.get(r).contains(t)}" aria-label="No">–</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="section card">
+        <div class="section__head"><h2>Limits inside the tasks</h2></div>
+        <ul class="rules">
+            <li><strong>Class representative</strong> posts notices and sees members only in channels the CR created, and can create private channels only.</li>
+            <li><strong>Teacher</strong> posts notices in any channel they can open, and removes messages in channels they created.</li>
+            <li><strong>Everyone</strong> can remove their own messages.</li>
+            <li><strong>Teacher and CR sign-ups</strong> start as Student until an admin approves them.</li>
+            <li><strong>Admin</strong> can't be chosen at sign-up, can't block another admin, and BondhuNet always keeps at least one admin.</li>
+        </ul>
+    </section>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

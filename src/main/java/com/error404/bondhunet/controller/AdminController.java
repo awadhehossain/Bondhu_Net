@@ -1,10 +1,13 @@
 package com.error404.bondhunet.controller;
 
 import com.error404.bondhunet.config.SessionKeys;
+import com.error404.bondhunet.entity.Channel;
 import com.error404.bondhunet.entity.Role;
 import com.error404.bondhunet.entity.User;
-import com.error404.bondhunet.service.AdminException;
+import com.error404.bondhunet.service.NotAllowedException;
 import com.error404.bondhunet.service.AdminService;
+import com.error404.bondhunet.service.ChannelService;
+import com.error404.bondhunet.service.Permissions;
 import com.error404.bondhunet.service.StatsService;
 import com.error404.bondhunet.service.UserService;
 import org.springframework.stereotype.Controller;
@@ -17,6 +20,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.SessionAttribute;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -30,11 +37,14 @@ public class AdminController {
     private final AdminService adminService;
     private final UserService userService;
     private final StatsService statsService;
+    private final ChannelService channelService;
 
-    public AdminController(AdminService adminService, UserService userService, StatsService statsService) {
+    public AdminController(AdminService adminService, UserService userService, StatsService statsService,
+                           ChannelService channelService) {
         this.adminService = adminService;
         this.userService = userService;
         this.statsService = statsService;
+        this.channelService = channelService;
     }
 
     // ---------- Overview ----------
@@ -93,17 +103,68 @@ public class AdminController {
         return act(flash, back, () -> adminService.setBlocked(admin(adminId), id, false));
     }
 
+    // ---------- Channels ----------
+
+    @GetMapping("/channels")
+    public String channels(Model model) {
+        List<Channel> channels = adminService.channels();
+        model.addAttribute("channels", channels);
+        model.addAttribute("messageCounts", channelService.messageCounts(channels));
+        model.addAttribute("memberCounts", channelService.memberCounts(channels));
+        model.addAttribute("tab", "channels");
+        return "admin/channels";
+    }
+
+    @PostMapping("/channels/{id}/private")
+    public String makePrivate(@SessionAttribute(SessionKeys.USER_ID) Long adminId, @PathVariable Long id,
+                              RedirectAttributes flash) {
+        return act(flash, "channels", () -> adminService.setPrivate(admin(adminId), id, true));
+    }
+
+    @PostMapping("/channels/{id}/public")
+    public String makePublic(@SessionAttribute(SessionKeys.USER_ID) Long adminId, @PathVariable Long id,
+                             RedirectAttributes flash) {
+        return act(flash, "channels", () -> adminService.setPrivate(admin(adminId), id, false));
+    }
+
+    @PostMapping("/channels/{id}/code")
+    public String resetCode(@SessionAttribute(SessionKeys.USER_ID) Long adminId, @PathVariable Long id,
+                            RedirectAttributes flash) {
+        return act(flash, "channels", () -> adminService.resetJoinCode(admin(adminId), id));
+    }
+
+    @PostMapping("/channels/{id}/delete")
+    public String deleteChannel(@SessionAttribute(SessionKeys.USER_ID) Long adminId, @PathVariable Long id,
+                                RedirectAttributes flash) {
+        return act(flash, "channels", () -> adminService.deleteChannel(admin(adminId), id));
+    }
+
+    // ---------- Roles and their fixed tasks ----------
+
+    @GetMapping("/roles")
+    public String roles(Model model) {
+        Map<Role, Set<Permissions.Task>> matrix = new EnumMap<>(Role.class);
+        for (Role role : Permissions.matrixRoles()) {
+            matrix.put(role, Permissions.tasksFor(role));
+        }
+        model.addAttribute("roles", Permissions.matrixRoles());
+        model.addAttribute("tasks", Permissions.allTasks());
+        model.addAttribute("matrix", matrix);
+        model.addAttribute("tab", "roles");
+        return "admin/roles";
+    }
+
     // ---------- Helpers ----------
 
     private User admin(Long adminId) {
-        return userService.findById(adminId).orElseThrow(() -> new AdminException("Please log in again."));
+        return userService.findById(adminId).orElseThrow(() -> new NotAllowedException("Please log in again."));
     }
 
     /** Runs one admin action, shows its result (or error) on the next page, and goes back. */
     static String act(RedirectAttributes flash, String back, Supplier<String> action) {
         try {
             flash.addFlashAttribute("notice", action.get());
-        } catch (AdminException e) {
+        } catch (NotAllowedException e) {
             flash.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:" + backTo(back);

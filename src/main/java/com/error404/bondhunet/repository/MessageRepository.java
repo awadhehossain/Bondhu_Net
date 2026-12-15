@@ -1,11 +1,15 @@
 package com.error404.bondhunet.repository;
 
 import com.error404.bondhunet.entity.Message;
+import com.error404.bondhunet.entity.MessageType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface MessageRepository extends JpaRepository<Message, Long> {
 
@@ -28,4 +32,21 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
 
     @Query("select coalesce(max(m.lamportClock), 0) from Message m")
     long findMaxLamportClock();
+
+    /** Notices in the given channels, newest first, with the channel loaded for its name. */
+    @Query("""
+            select m from Message m join fetch m.channel
+            where m.type = :type and m.channel.id in :channelIds
+            order by m.createdAt desc
+            """)
+    List<Message> findByTypeInChannels(@Param("type") MessageType type,
+                                       @Param("channelIds") Collection<Long> channelIds);
+
+    /** One message with its channel, for permission checks before deleting. */
+    @Query("select m from Message m join fetch m.channel where m.id = :id")
+    Optional<Message> findWithChannel(@Param("id") Long id);
+
+    @Modifying
+    @Query("delete from Message m where m.channel.id = :channelId")
+    int deleteAllInChannel(@Param("channelId") Long channelId);
 }

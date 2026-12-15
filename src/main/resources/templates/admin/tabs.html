@@ -5,6 +5,8 @@
 <nav th:fragment="tabs" class="tabs" aria-label="Admin sections">
     <a class="tab" th:href="@{/admin}" th:classappend="${tab == 'overview'} ? 'is-active'">Overview</a>
     <a class="tab" th:href="@{/admin/users}" th:classappend="${tab == 'users'} ? 'is-active'">Users</a>
+    <a class="tab" th:href="@{/admin/channels}" th:classappend="${tab == 'channels'} ? 'is-active'">Channels</a>
+    <a class="tab" th:href="@{/admin/roles}" th:classappend="${tab == 'roles'} ? 'is-active'">Roles</a>
 </nav>
 </body>
 </html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Channels · Admin', 'panel')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="panel">
+    <div class="panel__head">
+        <div>
+            <h1>Channels</h1>
+            <p>Every channel on this laptop, public and private.</p>
+        </div>
+        <nav th:replace="~{admin/tabs :: tabs}"></nav>
+    </div>
+
+    <div class="alert alert--success" role="status" th:if="${notice != null}" th:text="${notice}">Done.</div>
+    <div class="alert alert--error" role="alert" th:if="${error != null}" th:text="${error}">Not allowed.</div>
+
+    <section class="section card">
+        <div class="section__head">
+            <div>
+                <h2>All channels</h2>
+                <p>Make a channel private or public, give it a new join code, or delete it with its messages.</p>
+            </div>
+            <a class="btn btn--primary btn--small" th:href="@{/channels/new}">+ New channel</a>
+        </div>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Channel</th><th>Type</th><th>Join code</th><th>Members</th><th>Messages</th><th>Created by</th><th>Actions</th></tr></thead>
+                <tbody>
+                <tr th:each="c : ${channels}">
+                    <td>
+                        <div class="cell-main">
+                            <strong><a th:href="@{/app(channel=${c.name})}" th:text="${c.name}">general</a></strong>
+                            <span th:text="${c.description}">description</span>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="badge badge--CR" th:if="${c.privateChannel}">Private</span>
+                        <span class="badge" th:unless="${c.privateChannel}">Public</span>
+                    </td>
+                    <td class="tabular" th:text="${c.privateChannel} ? ${c.joinCode} : '—'">404404</td>
+                    <td class="tabular">
+                        <a th:if="${c.privateChannel}" th:href="@{/channels/{name}/members(name=${c.name})}"
+                           th:text="${memberCounts[c.id]}">3</a>
+                        <span class="muted" th:unless="${c.privateChannel}">Everyone</span>
+                    </td>
+                    <td class="tabular" th:text="${messageCounts[c.id]}">12</td>
+                    <td th:text="${c.createdBy != null} ? ${c.createdBy.fullName} : 'System'">Demo Teacher</td>
+                    <td>
+                        <div class="actions">
+                            <form th:if="${!c.privateChannel}" th:action="@{/admin/channels/{id}/private(id=${c.id})}" method="post">
+                                <button class="btn btn--ghost btn--tiny" type="submit">Make private</button>
+                            </form>
+                            <form th:if="${c.privateChannel}" th:action="@{/admin/channels/{id}/public(id=${c.id})}" method="post">
+                                <button class="btn btn--ghost btn--tiny" type="submit">Make public</button>
+                            </form>
+                            <form th:if="${c.privateChannel}" th:action="@{/admin/channels/{id}/code(id=${c.id})}" method="post">
+                                <button class="btn btn--ghost btn--tiny" type="submit">New code</button>
+                            </form>
+                            <form th:action="@{/admin/channels/{id}/delete(id=${c.id})}" method="post">
+                                <button class="btn btn--danger btn--tiny" type="submit">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(channels)}"><td colspan="7" class="empty-row">No channels yet.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

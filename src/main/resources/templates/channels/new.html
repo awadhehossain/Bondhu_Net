@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('New channel', 'panel')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="panel">
+    <div class="panel__head">
+        <div>
+            <h1>New channel</h1>
+            <p th:if="${canMakePublic}">Public channels are open to everyone. Private ones need a 6-digit join code.</p>
+            <p th:unless="${canMakePublic}">As a class representative you can create private channels for your batch.</p>
+        </div>
+    </div>
+
+    <form class="form-card card" th:action="@{/channels/new}" th:object="${channelForm}" method="post" novalidate>
+        <div class="field" th:classappend="${#fields.hasErrors('name')} ? 'has-error'">
+            <label for="name">Channel name</label>
+            <input class="input" id="name" th:field="*{name}" placeholder="cse-221-lab" maxlength="30" required>
+            <span class="muted field-note">Lowercase letters, digits and dashes.</span>
+            <span class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></span>
+        </div>
+
+        <div class="field">
+            <label for="description">Description <span class="muted">(optional)</span></label>
+            <input class="input" id="description" th:field="*{description}" maxlength="200"
+                   placeholder="Lab group for section B">
+            <span class="field-error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></span>
+        </div>
+
+        <label class="check" th:if="${canMakePublic}">
+            <input type="checkbox" th:field="*{privateChannel}"> Private (members join with a code)
+        </label>
+        <input type="hidden" name="privateChannel" value="true" th:unless="${canMakePublic}">
+
+        <button class="btn btn--primary btn--block" type="submit">Create channel</button>
+    </form>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

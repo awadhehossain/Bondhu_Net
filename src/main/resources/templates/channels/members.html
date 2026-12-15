@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Members of ' + ${channel.name}, 'panel')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="panel">
+    <div class="panel__head">
+        <div>
+            <h1>Members of <span th:text="${channel.name}">cse-221</span></h1>
+            <p th:if="${channel.privateChannel}">
+                Join code <strong class="tabular" th:text="${channel.joinCode}">404404</strong>. Share it only with your batch.
+            </p>
+            <p th:unless="${channel.privateChannel}">This channel is public, so everyone on BondhuNet can read it.</p>
+        </div>
+        <a class="btn btn--ghost btn--small" th:href="@{/app(channel=${channel.name})}">Back to channel</a>
+    </div>
+
+    <section class="section card" th:if="${channel.privateChannel}">
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Name</th><th>Role</th><th>ID</th><th>Department</th></tr></thead>
+                <tbody>
+                <tr th:each="u : ${members}">
+                    <td><div class="cell-main"><strong th:text="${u.fullName}">Name</strong><span th:text="${u.email}">email</span></div></td>
+                    <td><span class="badge" th:classappend="'badge--' + ${u.role.name()}" th:text="${u.role.label}">Student</span></td>
+                    <td class="tabular" th:text="${u.studentId}">011221000</td>
+                    <td th:text="${u.department} + ' ' + ${u.batch}">CSE 221</td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(members)}"><td colspan="4" class="empty-row">Nobody has joined yet.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

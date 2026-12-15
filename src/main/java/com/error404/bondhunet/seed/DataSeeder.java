@@ -75,8 +75,10 @@ public class DataSeeder implements CommandLineRunner {
 
         messageService.post(teacher, general.getId(),
                 "Welcome to BondhuNet! Messages here are saved in this laptop's MySQL database.");
+        messageService.postNotice(teacher, notices,
+                "Class test 1 is on Sunday at 10:00 in room 402. Topics: threads and socket programming.");
         messageService.post(cr, notices.getId(),
-                "Use this channel for class updates. Official signed notices arrive in Phase 4.");
+                "Noted, sir. I'll share it with the batch.");
         messageService.post(cr, batch.getId(),
                 "Welcome to the private batch chat. You got in with the join code.");
 

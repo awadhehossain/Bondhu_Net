@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+  Live Network panel: this laptop, the countdown to the next UDP HELLO beacon and the peers.
+  Put it inside an element with data-network-panel; app.js polls GET /api/peers every 3 s.
+  Used on the dashboard (right column) and on /network.
+-->
+<th:block th:fragment="panel">
+    <h2 class="sidebar__title">Network</h2>
+
+    <div class="node">
+        <svg class="mini-mesh" id="mini-mesh" viewBox="0 0 220 150" role="img" aria-label="Map of this node and its peers"></svg>
+        <div class="node__info">
+            <span class="dot" th:classappend="${discoveryRunning} ? 'dot--online' : 'dot--offline'"></span>
+            <strong th:text="${node.nodeName}">This laptop</strong>
+        </div>
+        <p class="muted node__meta tabular">
+            Node <span th:text="${node.shortId}">a1b2c3d4</span> · TCP <span th:text="${node.tcpPort}">9000</span>
+        </p>
+    </div>
+
+    <div class="ring-pill" data-ring>
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+            <circle class="ring-track" cx="10" cy="10" r="8"></circle>
+            <circle class="ring-value" cx="10" cy="10" r="8" stroke-dasharray="50.27" stroke-dashoffset="0"></circle>
+        </svg>
+        <span data-ring-label th:text="${discoveryRunning} ? 'Next HELLO beacon in 0:03' : 'Discovery is off'">Next HELLO beacon in 0:03</span>
+    </div>
+    <p class="muted network__status" data-discovery-status th:text="${discoveryStatus}">Listening on 230.1.1.1:4446</p>
+
+    <h3 class="network__subtitle">Laptops nearby</h3>
+    <ul class="peers" data-peers>
+        <li class="peer" th:each="p : ${peers}">
+            <span class="dot" th:classappend="${p.status.name() == 'ONLINE'} ? 'dot--online' : 'dot--offline'"></span>
+            <div>
+                <strong th:text="${p.nodeName}">Node-B</strong>
+                <span class="muted tabular" th:text="${p.ipAddress} + ':' + ${p.tcpPort}">192.168.0.12:9001</span>
+            </div>
+        </li>
+    </ul>
+    <p class="muted peers__empty" data-peers-empty th:classappend="${#lists.isEmpty(peers)} ? '' : 'is-hidden'">
+        No other laptops yet. Run BondhuNet on another laptop on the same Wi-Fi and it appears here within 3 seconds.
+    </p>
+    <p class="network__phase muted">Message sync between laptops arrives in Phase 3.</p>
+</th:block>
+</body>
+</html>

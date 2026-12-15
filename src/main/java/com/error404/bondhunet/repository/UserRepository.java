@@ -29,6 +29,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     long countByRole(com.error404.bondhunet.entity.Role role);
 
+    /** Members of a private channel, by name. */
+    @Query("""
+            select u from User u
+            where u.id in (select m.userId from ChannelMember m where m.channelId = :channelId)
+            order by u.fullName
+            """)
+    List<User> findMembersOfChannel(@org.springframework.data.repository.query.Param("channelId") Long channelId);
+
     /** Teacher and CR sign-ups waiting for an admin, oldest first. */
     List<User> findByRequestedRoleIsNotNullOrderByCreatedAtAsc();
 

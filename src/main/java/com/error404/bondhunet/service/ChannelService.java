@@ -1,13 +1,17 @@
 package com.error404.bondhunet.service;
 
+import com.error404.bondhunet.dto.ChannelForm;
 import com.error404.bondhunet.entity.Channel;
 import com.error404.bondhunet.entity.ChannelMember;
+import com.error404.bondhunet.entity.User;
 import com.error404.bondhunet.repository.ChannelMemberRepository;
 import com.error404.bondhunet.repository.ChannelRepository;
 import com.error404.bondhunet.repository.MessageRepository;
+import com.error404.bondhunet.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,16 +25,21 @@ public class ChannelService {
     public record JoinOutcome(JoinResult result, Channel channel) {
     }
 
+    private static final SecureRandom RANDOM = new SecureRandom();
+
     private final ChannelRepository channelRepository;
     private final ChannelMemberRepository memberRepository;
     private final MessageRepository messageRepository;
+    private final UserRepository userRepository;
 
     public ChannelService(ChannelRepository channelRepository,
                           ChannelMemberRepository memberRepository,
-                          MessageRepository messageRepository) {
+                          MessageRepository messageRepository,
+                          UserRepository userRepository) {
         this.channelRepository = channelRepository;
         this.memberRepository = memberRepository;
         this.messageRepository = messageRepository;
+        this.userRepository = userRepository;
     }
 
     @Transactional(readOnly = true)
@@ -63,6 +72,16 @@ public class ChannelService {
         return counts;
     }
 
+    /** Member count per channel id (private channels; public ones are open to everyone). */
+    @Transactional(readOnly = true)
+    public Map<Long, Long> memberCounts(List<Channel> channels) {
+        Map<Long, Long> counts = new LinkedHashMap<>();
+        for (Channel channel : channels) {
+            counts.put(channel.getId(), memberRepository.countByChannelId(channel.getId()));
+        }
+        return counts;
+    }
+
     /** Joins a private channel when the 6-digit code matches one in MySQL. */
     @Transactional
     public JoinOutcome joinWithCode(Long userId, String code) {
@@ -81,9 +100,31 @@ public class ChannelService {
         return new JoinOutcome(JoinResult.JOINED, channel);
     }
 
+    /**
+     * A Teacher, CR or Admin creates a channel from the "New channel" form.
+     * CRs can only make private channels, so the box is ignored for them.
+     * A private channel gets a fresh 6-digit join code, and its creator joins it.
+     */
     @Transactional
-    public Channel create(String name, String description, boolean isPrivate, String joinCode,
-                          com.error404.bondhunet.entity.User createdBy) {
+    public Channel createFor(User creator, ChannelForm form) {
+        if (!Permissions.canCreateChannel(creator.getRole())) {
+            throw new NotAllowedException("Your role can't create channels.");
+        }
+        if (channelRepository.findByName(form.getName()).isPresent()) {
+            throw new NotAllowedException("A channel called " + form.getName() + " already exists.");
+        }
+        boolean isPrivate = form.isPrivateChannel() || !Permissions.canCreatePublicChannel(creator.getRole());
+        String description = form.getDescription() == null ? "" : form.getDescription().trim();
+
+        Channel channel = create(form.getName(), description, isPrivate, isPrivate ? newJoinCode() : null, creator);
+        if (isPrivate) {
+            addMember(creator.getId(), channel.getId());
+        }
+        return channel;
+    }
+
+    @Transactional
+    public Channel create(String name, String description, boolean isPrivate, String joinCode, User createdBy) {
         Channel channel = new Channel();
         channel.setName(name);
         channel.setDescription(description);
@@ -98,6 +139,22 @@ public class ChannelService {
         if (!memberRepository.existsByUserIdAndChannelId(userId, channelId)) {
             memberRepository.save(new ChannelMember(userId, channelId));
         }
+    }
+
+    /** People in a private channel, sorted by name. */
+    @Transactional(readOnly = true)
+    public List<User> members(Channel channel) {
+        return userRepository.findMembersOfChannel(channel.getId());
+    }
+
+    /** A random 6-digit code that no other channel uses. */
+    @Transactional(readOnly = true)
+    public String newJoinCode() {
+        String code;
+        do {
+            code = String.format("%06d", RANDOM.nextInt(1_000_000));
+        } while (channelRepository.existsByJoinCode(code));
+        return code;
     }
 
     @Transactional(readOnly = true)

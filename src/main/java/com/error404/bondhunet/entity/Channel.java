@@ -37,6 +37,10 @@ public class Channel {
     @JoinColumn(name = "created_by")
     private User createdBy;
 
+    /** Read-only copy of created_by, so ownership checks never load the lazy relation. */
+    @Column(name = "created_by", insertable = false, updatable = false)
+    private Long createdById;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -63,7 +67,12 @@ public class Channel {
     public void setJoinCode(String joinCode) { this.joinCode = joinCode; }
 
     public User getCreatedBy() { return createdBy; }
-    public void setCreatedBy(User createdBy) { this.createdBy = createdBy; }
+    public void setCreatedBy(User createdBy) {
+        this.createdBy = createdBy;
+        this.createdById = createdBy == null ? null : createdBy.getId();
+    }
+
+    public Long getCreatedById() { return createdById; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

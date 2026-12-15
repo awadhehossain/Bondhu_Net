@@ -109,6 +109,19 @@ a {
 
 .btn--small { height: 36px; padding: 0 16px; font-size: 14px; }
 .btn--block { width: 100%; }
+.btn--tiny { height: 30px; padding: 0 12px; font-size: 13px; }
+
+/* Official notice label (dashboard feed and /notices) */
+.notice-badge {
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--btn-primary-fg);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 
 /* ---------- Cards ---------- */
 .card {

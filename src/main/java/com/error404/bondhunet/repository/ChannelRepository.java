@@ -14,6 +14,12 @@ public interface ChannelRepository extends JpaRepository<Channel, Long> {
 
     Optional<Channel> findByJoinCodeAndPrivateChannelTrue(String joinCode);
 
+    boolean existsByJoinCode(String joinCode);
+
+    /** Admin channel list with the creator loaded, so the page can show who made each channel. */
+    @Query("select c from Channel c left join fetch c.createdBy order by c.name")
+    List<Channel> findAllWithCreator();
+
     /** Public channels plus the private channels this user has joined. */
     @Query("""
             select c from Channel c

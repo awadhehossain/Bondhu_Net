@@ -1,9 +1,13 @@
 package com.error404.bondhunet.service;
 
 import com.error404.bondhunet.entity.AuditLog;
+import com.error404.bondhunet.entity.Channel;
 import com.error404.bondhunet.entity.Role;
 import com.error404.bondhunet.entity.User;
 import com.error404.bondhunet.repository.AuditLogRepository;
+import com.error404.bondhunet.repository.ChannelMemberRepository;
+import com.error404.bondhunet.repository.ChannelRepository;
+import com.error404.bondhunet.repository.MessageRepository;
 import com.error404.bondhunet.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * Everything only an admin may do to user accounts.
+ * Everything only an admin may do: user accounts and every channel.
  * Each method checks the rules itself (not just the page), and every change is written to audit_log.
  */
 @Service
@@ -22,10 +26,20 @@ public class AdminService {
 
     private final UserRepository userRepository;
     private final AuditLogRepository auditLogRepository;
+    private final ChannelRepository channelRepository;
+    private final ChannelMemberRepository memberRepository;
+    private final MessageRepository messageRepository;
+    private final ChannelService channelService;
 
-    public AdminService(UserRepository userRepository, AuditLogRepository auditLogRepository) {
+    public AdminService(UserRepository userRepository, AuditLogRepository auditLogRepository,
+                        ChannelRepository channelRepository, ChannelMemberRepository memberRepository,
+                        MessageRepository messageRepository, ChannelService channelService) {
         this.userRepository = userRepository;
         this.auditLogRepository = auditLogRepository;
+        this.channelRepository = channelRepository;
+        this.memberRepository = memberRepository;
+        this.messageRepository = messageRepository;
+        this.channelService = channelService;
     }
 
     @Transactional(readOnly = true)
@@ -51,7 +65,7 @@ public class AdminService {
         User user = find(userId);
         Role requested = user.getRequestedRole();
         if (requested == null) {
-            throw new AdminException(user.getFullName() + " has no request waiting.");
+            throw new NotAllowedException(user.getFullName() + " has no request waiting.");
         }
         user.setRole(requested);
         user.setRequestedRole(null);
@@ -64,7 +78,7 @@ public class AdminService {
         User user = find(userId);
         Role requested = user.getRequestedRole();
         if (requested == null) {
-            throw new AdminException(user.getFullName() + " has no request waiting.");
+            throw new NotAllowedException(user.getFullName() + " has no request waiting.");
         }
         user.setRequestedRole(null);
         log(admin, "REJECT_ROLE", user.getFullName() + " asked for " + requested.getLabel());
@@ -74,15 +88,15 @@ public class AdminService {
     @Transactional
     public String changeRole(User admin, Long userId, Role newRole) {
         if (newRole == null) {
-            throw new AdminException("Choose a role.");
+            throw new NotAllowedException("Choose a role.");
         }
         User user = find(userId);
         if (user.getId().equals(admin.getId())) {
-            throw new AdminException("You can't change your own role.");
+            throw new NotAllowedException("You can't change your own role.");
         }
         if (user.getRole() == Role.ADMIN && newRole != Role.ADMIN
                 && userRepository.countByRole(Role.ADMIN) <= 1) {
-            throw new AdminException("BondhuNet needs at least one admin.");
+            throw new NotAllowedException("BondhuNet needs at least one admin.");
         }
         Role old = user.getRole();
         user.setRole(newRole);
@@ -95,14 +109,70 @@ public class AdminService {
     public String setBlocked(User admin, Long userId, boolean blocked) {
         User user = find(userId);
         if (user.getId().equals(admin.getId())) {
-            throw new AdminException("You can't block yourself.");
+            throw new NotAllowedException("You can't block yourself.");
         }
         if (blocked && user.getRole() == Role.ADMIN) {
-            throw new AdminException("Admins can't be blocked. Change their role first.");
+            throw new NotAllowedException("Admins can't be blocked. Change their role first.");
         }
         user.setBlocked(blocked);
         log(admin, blocked ? "BLOCK_USER" : "UNBLOCK_USER", user.getFullName() + " (" + user.getEmail() + ")");
         return user.getFullName() + (blocked ? " is blocked and can't log in." : " can log in again.");
+    }
+
+    // ---------- Channels ----------
+
+    @Transactional(readOnly = true)
+    public List<Channel> channels() {
+        return channelRepository.findAllWithCreator();
+    }
+
+    /** Deletes a channel with all its messages and members. */
+    @Transactional
+    public String deleteChannel(User admin, Long channelId) {
+        Channel channel = findChannel(channelId);
+        int messages = messageRepository.deleteAllInChannel(channelId);
+        memberRepository.deleteAllInChannel(channelId);
+        channelRepository.delete(channel);
+        log(admin, "DELETE_CHANNEL", channel.getName() + " (" + messages + " messages)");
+        return "Channel " + channel.getName() + " and its " + messages + " messages were deleted.";
+    }
+
+    /**
+     * Makes a channel private (new join code; the admin and the creator stay in)
+     * or public (the join code is removed and everyone can read it).
+     */
+    @Transactional
+    public String setPrivate(User admin, Long channelId, boolean makePrivate) {
+        Channel channel = findChannel(channelId);
+        if (channel.isPrivateChannel() == makePrivate) {
+            return channel.getName() + " is already " + (makePrivate ? "private." : "public.");
+        }
+        channel.setPrivateChannel(makePrivate);
+        if (makePrivate) {
+            channel.setJoinCode(channelService.newJoinCode());
+            channelService.addMember(admin.getId(), channelId);
+            if (channel.getCreatedById() != null) {
+                channelService.addMember(channel.getCreatedById(), channelId);
+            }
+        } else {
+            channel.setJoinCode(null);
+        }
+        log(admin, makePrivate ? "MAKE_PRIVATE" : "MAKE_PUBLIC", channel.getName());
+        return makePrivate
+                ? channel.getName() + " is private now. Join code: " + channel.getJoinCode() + "."
+                : channel.getName() + " is public now. Everyone can read it.";
+    }
+
+    /** Gives a private channel a new join code, so an old code that leaked stops working. */
+    @Transactional
+    public String resetJoinCode(User admin, Long channelId) {
+        Channel channel = findChannel(channelId);
+        if (!channel.isPrivateChannel()) {
+            throw new NotAllowedException(channel.getName() + " is public, so it has no join code.");
+        }
+        channel.setJoinCode(channelService.newJoinCode());
+        log(admin, "RESET_JOIN_CODE", channel.getName());
+        return "New join code for " + channel.getName() + ": " + channel.getJoinCode() + ".";
     }
 
     /** Writes one line to audit_log. Other services call this for admin actions on channels and messages. */
@@ -111,8 +181,13 @@ public class AdminService {
         auditLogRepository.save(new AuditLog(admin, action, details));
     }
 
+    private Channel findChannel(Long channelId) {
+        return channelRepository.findById(channelId)
+                .orElseThrow(() -> new NotAllowedException("That channel doesn't exist any more."));
+    }
+
     private User find(Long userId) {
         return userRepository.findById(userId)
-                .orElseThrow(() -> new AdminException("That user doesn't exist any more."));
+                .orElseThrow(() -> new NotAllowedException("That user doesn't exist any more."));
     }
 }

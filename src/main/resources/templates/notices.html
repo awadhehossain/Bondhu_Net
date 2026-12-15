@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Notices', 'panel')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="panel">
+    <div class="panel__head">
+        <div>
+            <h1>Notices</h1>
+            <p>Official notices from teachers and class representatives, newest first.</p>
+        </div>
+    </div>
+
+    <div class="alert alert--success" role="status" th:if="${notice != null}" th:text="${notice}">Posted.</div>
+
+    <!-- Post form: only roles with the POST_NOTICE task, only channels they may post in -->
+    <form class="section card notice-form" th:if="${canPost}" th:action="@{/notices}" th:object="${noticeForm}" method="post">
+        <div class="section__head"><h2>Post a notice</h2></div>
+        <p class="muted" th:if="${#lists.isEmpty(postable)}">
+            You can post notices only in channels you created. Create a channel first.
+        </p>
+        <th:block th:unless="${#lists.isEmpty(postable)}">
+            <div class="field" th:classappend="${#fields.hasErrors('channelId')} ? 'has-error'">
+                <label for="channelId">Channel</label>
+                <select class="select" id="channelId" th:field="*{channelId}">
+                    <option value="">Choose a channel</option>
+                    <option th:each="c : ${postable}" th:value="${c.id}" th:text="${c.name}">general</option>
+                </select>
+                <span class="field-error" th:if="${#fields.hasErrors('channelId')}" th:errors="*{channelId}"></span>
+            </div>
+            <div class="field" th:classappend="${#fields.hasErrors('content')} ? 'has-error'">
+                <label for="content">Notice</label>
+                <textarea class="textarea" id="content" th:field="*{content}" rows="3" maxlength="2000"
+                          placeholder="Class test moved to Sunday 10:00, room 402."></textarea>
+                <span class="field-error" th:if="${#fields.hasErrors('content')}" th:errors="*{content}"></span>
+            </div>
+            <button class="btn btn--primary" type="submit">Post notice</button>
+        </th:block>
+    </form>
+
+    <section class="notice-list" aria-label="Notices">
+        <article class="notice-card card" th:each="n : ${notices}">
+            <div class="notice-card__meta">
+                <span class="notice-badge">Notice</span>
+                <a th:href="@{/app(channel=${n.channel.name})}" th:text="${n.channel.name}">general</a>
+                <span class="muted">·</span>
+                <strong th:text="${n.authorName}">Demo Teacher</strong>
+                <time class="muted tabular" th:datetime="${n.createdAt}" th:text="${#temporals.format(n.createdAt, 'd MMM, HH:mm')}">14 Dec, 10:00</time>
+            </div>
+            <p th:text="${n.content}">Notice text</p>
+        </article>
+        <div class="section card empty-row" th:if="${#lists.isEmpty(notices)}">No notices yet.</div>
+    </section>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

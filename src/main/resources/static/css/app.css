@@ -277,3 +277,48 @@
   .feed { height: 72vh; }
   .feed__head { flex-direction: column; }
 }
+
+/* ---------- Phase 2: role tasks, notices, removing messages ---------- */
+.new-channel { margin-top: 14px; justify-content: center; }
+
+.role-tasks {
+  margin: 14px 0 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--tile);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+.role-tasks summary { cursor: pointer; font-weight: 600; }
+.role-tasks ul { margin: 8px 0 0; padding-left: 18px; color: var(--text-muted); display: grid; gap: 4px; }
+
+.feed__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.msg--notice .msg__text {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  box-shadow: 0 0 22px -12px var(--accent-glow);
+}
+
+.msg__delete { margin: 0 0 0 auto; opacity: 0; transition: opacity 160ms var(--ease); }
+.msg:hover .msg__delete, .msg:focus-within .msg__delete { opacity: 1; }
+.msg__delete button {
+  border: 0;
+  background: none;
+  padding: 0 4px;
+  color: var(--danger);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.msg__delete button:hover { text-decoration: underline; }
+@media (hover: none) { .msg__delete { opacity: 1; } }
+
+.composer__notice {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.composer__notice input { width: 16px; height: 16px; accent-color: var(--accent); }
