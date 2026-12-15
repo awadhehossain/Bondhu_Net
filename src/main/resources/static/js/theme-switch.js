@@ -7,6 +7,12 @@
 (function () {
   "use strict";
 
+  /* CSRF token from <meta name="csrf-token">, sent with every POST (see CsrfInterceptor) */
+  function csrfToken() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.content : "";
+  }
+
   var root = document.documentElement;
 
   function currentTheme() {
@@ -36,7 +42,7 @@
 
     fetch("/api/theme", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken() },
       body: JSON.stringify({ theme: theme })
     }).catch(function () { /* offline is fine: the page already changed */ });
   }

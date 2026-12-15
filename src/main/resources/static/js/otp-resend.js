@@ -6,6 +6,12 @@
 (function () {
   "use strict";
 
+  /* CSRF token from <meta name="csrf-token">, sent with every POST (see CsrfInterceptor) */
+  function csrfToken() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.content : "";
+  }
+
   var button = document.querySelector("[data-resend]");
   if (!button) return;
 
@@ -47,8 +53,11 @@
     if (button.disabled) return;
     button.disabled = true;
     label.textContent = "Sending…";
-    fetch("/api/otp/resend", { method: "POST", headers: { Accept: "application/json" } })
-      .then(function (r) { return r.json(); })
+    fetch("/api/otp/resend", { method: "POST", headers: { Accept: "application/json", "X-CSRF-Token": csrfToken() } })
+      .then(function (r) {
+        if (r.status === 403) return { message: "This page expired. Reload it and try again.", retryInSeconds: 0 };
+        return r.json();
+      })
       .then(function (data) {
         if (data.status === "no_session") {
           window.location.href = "/login";

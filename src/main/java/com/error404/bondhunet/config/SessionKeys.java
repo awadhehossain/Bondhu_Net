@@ -9,6 +9,13 @@ public final class SessionKeys {
     /** Cookie that remembers the theme for guests and avoids a flash of the wrong theme. */
     public static final String THEME_COOKIE = "bn_theme";
 
+    /** HttpSession attribute holding this session's CSRF token. */
+    public static final String CSRF_TOKEN = "csrf";
+
+    /** Hidden form field and HTTP header that carry the CSRF token back to the server. */
+    public static final String CSRF_PARAM = "_csrf";
+    public static final String CSRF_HEADER = "X-CSRF-Token";
+
     private SessionKeys() {
     }
 }

@@ -7,12 +7,14 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 
+    private final CsrfInterceptor csrfInterceptor;
     private final AuthInterceptor authInterceptor;
     private final AdminInterceptor adminInterceptor;
     private final ViewModelInterceptor viewModelInterceptor;
 
-    public WebConfig(AuthInterceptor authInterceptor, AdminInterceptor adminInterceptor,
-                     ViewModelInterceptor viewModelInterceptor) {
+    public WebConfig(CsrfInterceptor csrfInterceptor, AuthInterceptor authInterceptor,
+                     AdminInterceptor adminInterceptor, ViewModelInterceptor viewModelInterceptor) {
+        this.csrfInterceptor = csrfInterceptor;
         this.authInterceptor = authInterceptor;
         this.adminInterceptor = adminInterceptor;
         this.viewModelInterceptor = viewModelInterceptor;
@@ -20,6 +22,10 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // 0. Every POST must carry this session's CSRF token
+        registry.addInterceptor(csrfInterceptor)
+                .excludePathPatterns("/css/**", "/js/**", "/fonts/**", "/img/**", "/favicon.svg", "/error");
+
         // 1. Logged in and not blocked
         registry.addInterceptor(authInterceptor)
                 .addPathPatterns("/app/**", "/app", "/channels/**", "/notices/**", "/notices",

@@ -12,6 +12,12 @@
 (function () {
   "use strict";
 
+  /* CSRF token from <meta name="csrf-token">, sent with every POST (see CsrfInterceptor) */
+  function csrfToken() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.content : "";
+  }
+
   var form = document.querySelector("[data-join-form]");
   if (!form) return;
   document.documentElement.classList.add("js");
@@ -143,7 +149,7 @@
 
     var request = fetch(endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-Token": csrfToken() },
       body: JSON.stringify({ code: value })
     });
 
@@ -153,6 +159,10 @@
         var response = results[0];
         if (response.status === 401) {
           window.location.href = loginUrl;
+          return null;
+        }
+        if (response.status === 403) {
+          showError("This page expired. Reload it and try again.");
           return null;
         }
         if (!response.ok) throw new Error("HTTP " + response.status);

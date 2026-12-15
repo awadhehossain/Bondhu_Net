@@ -6,6 +6,7 @@
 <th:block th:fragment="head(title, pageCss)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" th:content="${csrfToken}">
     <title th:text="${title} + ' · BondhuNet'">BondhuNet</title>
     <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
     <link rel="preload" th:href="@{/fonts/inter-latin-600-normal.woff2}" as="font" type="font/woff2" crossorigin>

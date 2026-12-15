@@ -12,8 +12,9 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.ModelAndView;
 
 /**
- * Adds "currentUser" and "theme" to every rendered page, including error pages,
- * so the top bar and the pixel theme switch always know their state.
+ * Adds "currentUser", "theme" and "csrfToken" to every rendered page, including error pages,
+ * so the top bar and the pixel theme switch always know their state, and JavaScript
+ * can read the CSRF token from the csrf-token meta tag.
  */
 @Component
 public class ViewModelInterceptor implements HandlerInterceptor {
@@ -46,5 +47,6 @@ public class ViewModelInterceptor implements HandlerInterceptor {
 
         mav.addObject("currentUser", user);
         mav.addObject("theme", theme.css());
+        mav.addObject("csrfToken", CsrfTokens.tokenFor(request));
     }
 }
