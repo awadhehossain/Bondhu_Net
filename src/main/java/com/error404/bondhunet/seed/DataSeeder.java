@@ -9,12 +9,13 @@ import com.error404.bondhunet.service.UserService;
 import com.error404.bondhunet.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
 /**
- * Fills an empty database with demo channels and two demo accounts.
- * Runs only when the channels table is empty, so it never overwrites real data.
+ * Makes sure an admin account exists, then fills an empty database with demo channels and two demo accounts.
+ * Demo data is added only when the channels table is empty, so it never overwrites real data.
  * Passwords go through UserService, so they are stored as BCrypt hashes.
  */
 @Component
@@ -27,22 +28,30 @@ public class DataSeeder implements CommandLineRunner {
     /* "010" is not a real operator prefix in Bangladesh, so a demo code is never texted to a real person. */
     private static final String DEMO_PHONE_TEACHER = "+8801000000001";
     private static final String DEMO_PHONE_CR = "+8801000000002";
+    private static final String DEMO_PHONE_ADMIN = "+8801000000003";
 
     private final ChannelService channelService;
     private final UserService userService;
     private final UserRepository userRepository;
     private final MessageService messageService;
+    private final String adminEmail;
+    private final String adminPassword;
 
     public DataSeeder(ChannelService channelService, UserService userService,
-                      UserRepository userRepository, MessageService messageService) {
+                      UserRepository userRepository, MessageService messageService,
+                      @Value("${bondhunet.admin.email:admin@uiu.ac.bd}") String adminEmail,
+                      @Value("${bondhunet.admin.password:admin12345}") String adminPassword) {
         this.channelService = channelService;
         this.userService = userService;
         this.userRepository = userRepository;
         this.messageService = messageService;
+        this.adminEmail = UserService.normalizeEmail(adminEmail);
+        this.adminPassword = adminPassword;
     }
 
     @Override
     public void run(String... args) {
+        ensureAdmin();
         if (channelService.count() > 0) {
             return;
         }
@@ -74,5 +83,24 @@ public class DataSeeder implements CommandLineRunner {
         log.info("Demo data created. Logins: teacher.demo@uiu.ac.bd / teacher123 (teacher), "
                 + "cr.demo@uiu.ac.bd / cr123456 (CR). Their login codes appear in this console "
                 + "while SMS is in dev mode. Private channel join code: {}", DEMO_JOIN_CODE);
+    }
+
+    /** BondhuNet always needs one admin. Nobody can sign up as admin, so the first one is made here. */
+    private void ensureAdmin() {
+        if (userRepository.countByRole(Role.ADMIN) > 0) {
+            return;
+        }
+        User admin = userRepository.findByEmail(adminEmail).orElse(null);
+        if (admin != null) {
+            admin.setRole(Role.ADMIN);
+            admin.setRequestedRole(null);
+            admin.setBlocked(false);
+            userRepository.save(admin);
+        } else {
+            userService.create("A0001", adminEmail, DEMO_PHONE_ADMIN, "BondhuNet Admin",
+                    "Admin", "00", Role.ADMIN, adminPassword);
+        }
+        log.info("Admin account ready: {} (password from bondhunet.admin.password). "
+                + "Its login code appears in this console while SMS is in dev mode.", adminEmail);
     }
 }

@@ -59,9 +59,10 @@ public class AuthController {
         return DEPARTMENTS;
     }
 
+    /** Student, CR and Teacher only: nobody can sign up as Admin. */
     @ModelAttribute("roles")
-    public Role[] roles() {
-        return Role.values();
+    public List<Role> roles() {
+        return Role.signUpChoices();
     }
 
     @ModelAttribute("emailDomain")
@@ -101,6 +102,10 @@ public class AuthController {
         if (!errors.hasFieldErrors("studentId") && userService.studentIdTaken(form.getStudentId())) {
             errors.rejectValue("studentId", "taken", "This ID already has an account. Try logging in.");
         }
+        if (form.getRole() != null && !Role.signUpChoices().contains(form.getRole())) {
+            // Someone edited the form by hand to ask for Admin
+            errors.rejectValue("role", "invalid", "Please choose Student, Class representative or Teacher.");
+        }
         if (form.getDepartment() != null && !DEPARTMENTS.contains(form.getDepartment())) {
             errors.rejectValue("department", "invalid", "Please choose a department from the list.");
         }
@@ -117,9 +122,13 @@ public class AuthController {
     // ---------- Login, step 1 ----------
 
     @GetMapping("/login")
-    public String loginPage(@RequestParam(required = false) String next, Model model) {
+    public String loginPage(@RequestParam(required = false) String next,
+                            @RequestParam(required = false) String blocked, Model model) {
         model.addAttribute("form", new LoginForm());
         model.addAttribute("next", safeNext(next));
+        if (blocked != null) {
+            model.addAttribute("loginError", "Your account was blocked by the admin.");
+        }
         return "login";
     }
 
@@ -134,6 +143,10 @@ public class AuthController {
         Optional<User> user = userService.authenticate(form.getEmail(), form.getPassword());
         if (user.isEmpty()) {
             model.addAttribute("loginError", "That email and password don't match. Try again.");
+            return "login";
+        }
+        if (user.get().isBlocked()) {
+            model.addAttribute("loginError", "This account is blocked by the admin.");
             return "login";
         }
         authFlow.startLogin(user.get(), safeNext(next), request.getSession(true));

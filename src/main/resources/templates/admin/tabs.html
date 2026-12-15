@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Tabs shared by every admin page; ${tab} says which one is active -->
+<nav th:fragment="tabs" class="tabs" aria-label="Admin sections">
+    <a class="tab" th:href="@{/admin}" th:classappend="${tab == 'overview'} ? 'is-active'">Overview</a>
+    <a class="tab" th:href="@{/admin/users}" th:classappend="${tab == 'users'} ? 'is-active'">Users</a>
+</nav>
+</body>
+</html>

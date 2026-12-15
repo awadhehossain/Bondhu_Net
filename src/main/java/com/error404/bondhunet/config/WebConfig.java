@@ -8,19 +8,29 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebConfig implements WebMvcConfigurer {
 
     private final AuthInterceptor authInterceptor;
+    private final AdminInterceptor adminInterceptor;
     private final ViewModelInterceptor viewModelInterceptor;
 
-    public WebConfig(AuthInterceptor authInterceptor, ViewModelInterceptor viewModelInterceptor) {
+    public WebConfig(AuthInterceptor authInterceptor, AdminInterceptor adminInterceptor,
+                     ViewModelInterceptor viewModelInterceptor) {
         this.authInterceptor = authInterceptor;
+        this.adminInterceptor = adminInterceptor;
         this.viewModelInterceptor = viewModelInterceptor;
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // 1. Logged in and not blocked
         registry.addInterceptor(authInterceptor)
-                .addPathPatterns("/app/**", "/app", "/channels/**",
+                .addPathPatterns("/app/**", "/app", "/channels/**", "/notices/**", "/notices",
+                        "/messages/**", "/network", "/admin", "/admin/**",
                         "/api/messages/**", "/api/messages", "/api/peers", "/api/channels/**");
 
+        // 2. Admin only
+        registry.addInterceptor(adminInterceptor)
+                .addPathPatterns("/admin", "/admin/**");
+
+        // 3. currentUser + theme for every page
         registry.addInterceptor(viewModelInterceptor)
                 .excludePathPatterns("/css/**", "/js/**", "/fonts/**", "/img/**", "/favicon.svg");
     }

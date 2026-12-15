@@ -1,0 +1,168 @@
+/* =========================================================
+   panel.css - shared layout for the admin panel, notices,
+   new channel, members and network pages
+   ========================================================= */
+
+.panel {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 28px clamp(16px, 3vw, 32px) 64px;
+}
+
+.panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.panel__head h1 { font-size: 28px; margin: 0 0 4px; }
+.panel__head p { margin: 0; color: var(--text-muted); }
+
+/* ---------- Tabs (Overview | Users | Channels) ---------- */
+.tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--tile);
+  border: 1px solid var(--border);
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 14px;
+}
+.tab:hover { color: var(--text); }
+.tab.is-active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 2px -2px 0 -1px var(--rim), -4px 6px 16px -10px var(--accent-glow);
+}
+.tab__count {
+  min-width: 20px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--btn-primary-fg);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ---------- Small stat cards ---------- */
+.mini-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.mini-stat { display: grid; gap: 2px; padding: 16px 18px; }
+.mini-stat__value { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.mini-stat__label { font-size: 13px; color: var(--text-muted); }
+.mini-stat--alert { border-color: var(--accent); box-shadow: var(--shadow-card), 0 0 24px -12px var(--accent-glow); }
+.mini-stat--alert .mini-stat__value { color: var(--accent); }
+
+/* ---------- Sections and tables ---------- */
+.section { padding: 20px 22px; margin-bottom: 18px; }
+.section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.section__head h2 { font-size: 18px; margin: 0; }
+.section__head p { margin: 2px 0 0; font-size: 13px; color: var(--text-muted); }
+
+.table-wrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.table th {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.table td {
+  padding: 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  vertical-align: middle;
+}
+.table tr:last-child td { border-bottom: 0; }
+.table .cell-main { display: grid; line-height: 1.3; }
+.table .cell-main strong { font-weight: 600; }
+.table .cell-main span { font-size: 12px; color: var(--text-muted); }
+.empty-row { padding: 18px 12px; color: var(--text-muted); text-align: center; }
+
+/* ---------- Badges ---------- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--tile);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+.badge--STUDENT { color: var(--text-muted); }
+.badge--CR { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.badge--TEACHER { background: var(--success-soft); color: var(--success); border-color: transparent; }
+.badge--ADMIN { background: var(--btn-primary-bg); color: var(--btn-primary-fg); border-color: transparent; }
+.badge--pending { background: rgba(255, 154, 31, 0.14); color: #E8870C; border-color: transparent; }
+.badge--blocked { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+.badge--active { background: var(--success-soft); color: var(--success); border-color: transparent; }
+.badge--notice { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+
+/* ---------- Buttons and inline forms ---------- */
+.actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.actions form, .inline-form { margin: 0; display: inline-flex; gap: 6px; align-items: center; }
+.btn--tiny { height: 30px; padding: 0 12px; font-size: 13px; }
+.btn--danger { background: var(--danger-soft); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+.btn--ok { background: var(--success-soft); color: var(--success); border-color: color-mix(in srgb, var(--success) 40%, transparent); }
+.select--tiny { width: auto; height: 32px; padding: 0 30px 0 10px; font-size: 13px; background-position: calc(100% - 18px) 13px, calc(100% - 13px) 13px; }
+
+.search { display: flex; gap: 8px; width: min(440px, 100%); }
+.search .input { height: 40px; }
+.search .btn { height: 40px; }
+
+/* ---------- Audit log ---------- */
+.audit { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.audit li { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); font-size: 14px; }
+.audit li:last-child { border-bottom: 0; }
+.audit time { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; min-width: 92px; }
+.audit code { font-size: 12px; color: var(--accent); }
+
+/* ---------- Role and task matrix ---------- */
+.matrix td, .matrix th { text-align: center; }
+.matrix td:first-child, .matrix th:first-child { text-align: left; }
+.yes { color: var(--success); font-weight: 700; }
+.no { color: var(--text-muted); opacity: 0.6; }
+
+/* ---------- Forms on panel pages ---------- */
+.form-card { max-width: 560px; padding: 26px; }
+.form-card .btn--block { margin-top: 8px; height: 48px; }
+.check { display: flex; align-items: center; gap: 10px; margin: 6px 0 16px; font-size: 14px; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+@media (max-width: 720px) {
+  .panel__head { align-items: flex-start; }
+  .tabs { width: 100%; overflow-x: auto; }
+}

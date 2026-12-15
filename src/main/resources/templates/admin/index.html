@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Admin panel', 'panel')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="panel">
+    <div class="panel__head">
+        <div>
+            <h1>Admin panel</h1>
+            <p>Manage users, roles and channels on this laptop.</p>
+        </div>
+        <nav th:replace="~{admin/tabs :: tabs}"></nav>
+    </div>
+
+    <div class="alert alert--success" role="status" th:if="${notice != null}" th:text="${notice}">Done.</div>
+    <div class="alert alert--error" role="alert" th:if="${error != null}" th:text="${error}">Not allowed.</div>
+
+    <!-- Numbers straight from MySQL -->
+    <section class="mini-stats" aria-label="Numbers">
+        <div class="mini-stat card"><span class="mini-stat__value" th:text="${stats.students()}">0</span><span class="mini-stat__label">Students</span></div>
+        <div class="mini-stat card"><span class="mini-stat__value" th:text="${stats.teachers()}">0</span><span class="mini-stat__label">Teachers</span></div>
+        <div class="mini-stat card"><span class="mini-stat__value" th:text="${stats.classReps()}">0</span><span class="mini-stat__label">Class reps</span></div>
+        <div class="mini-stat card"><span class="mini-stat__value" th:text="${counts.admins()}">0</span><span class="mini-stat__label">Admins</span></div>
+        <div class="mini-stat card" th:classappend="${counts.pending() > 0} ? 'mini-stat--alert'">
+            <span class="mini-stat__value" th:text="${counts.pending()}">0</span><span class="mini-stat__label">Waiting for approval</span>
+        </div>
+        <div class="mini-stat card"><span class="mini-stat__value" th:text="${counts.blocked()}">0</span><span class="mini-stat__label">Blocked</span></div>
+        <div class="mini-stat card"><span class="mini-stat__value" th:text="${stats.channels()}">0</span><span class="mini-stat__label">Channels</span></div>
+        <div class="mini-stat card"><span class="mini-stat__value" th:text="${stats.messages()}">0</span><span class="mini-stat__label">Messages</span></div>
+        <div class="mini-stat card"><span class="mini-stat__value" th:text="${stats.peersOnline()}">0</span><span class="mini-stat__label">Laptops online</span></div>
+    </section>
+
+    <!-- Teacher / CR sign-ups waiting for the admin -->
+    <section class="section card" aria-labelledby="pending-title">
+        <div class="section__head">
+            <div>
+                <h2 id="pending-title">Waiting for approval</h2>
+                <p>People who signed up as Teacher or Class representative. Until you approve, they use BondhuNet as students.</p>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Person</th><th>Asked to be</th><th>Department</th><th>Signed up</th><th></th></tr></thead>
+                <tbody>
+                <tr th:each="u : ${pending}">
+                    <td><div class="cell-main"><strong th:text="${u.fullName}">Name</strong><span th:text="${u.email} + ' · ' + ${u.studentId}">email · ID</span></div></td>
+                    <td><span class="badge" th:classappend="'badge--' + ${u.requestedRole.name()}" th:text="${u.requestedRole.label}">Teacher</span></td>
+                    <td th:text="${u.department} + ' ' + ${u.batch}">CSE 221</td>
+                    <td class="tabular" th:text="${#temporals.format(u.createdAt, 'd MMM, HH:mm')}">14 Dec, 10:00</td>
+                    <td>
+                        <div class="actions">
+                            <form th:action="@{/admin/users/{id}/approve(id=${u.id})}" method="post">
+                                <input type="hidden" name="back" value="overview">
+                                <button class="btn btn--ok btn--tiny" type="submit">Approve</button>
+                            </form>
+                            <form th:action="@{/admin/users/{id}/reject(id=${u.id})}" method="post">
+                                <input type="hidden" name="back" value="overview">
+                                <button class="btn btn--ghost btn--tiny" type="submit">Reject</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(pending)}"><td colspan="5" class="empty-row">No requests waiting.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Every admin action is logged -->
+    <section class="section card" aria-labelledby="audit-title">
+        <div class="section__head">
+            <div>
+                <h2 id="audit-title">Recent admin actions</h2>
+                <p>Saved in the audit_log table, so every change can be traced to an admin.</p>
+            </div>
+        </div>
+        <ul class="audit">
+            <li th:each="a : ${recent}">
+                <time th:text="${#temporals.format(a.createdAt, 'd MMM, HH:mm')}">14 Dec, 10:00</time>
+                <strong th:text="${a.actorName}">Admin</strong>
+                <code th:text="${a.action}">APPROVE_ROLE</code>
+                <span th:text="${a.details}">details</span>
+            </li>
+            <li class="muted" th:if="${#lists.isEmpty(recent)}">No admin actions yet.</li>
+        </ul>
+    </section>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

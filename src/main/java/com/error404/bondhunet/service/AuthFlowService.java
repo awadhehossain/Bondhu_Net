@@ -111,6 +111,9 @@ public class AuthFlowService {
             }
             user = userService.createVerified(pending);
             subtitle = "Welcome to BondhuNet, " + user.getFirstName() + ". Your account is ready.";
+            if (user.isPendingApproval()) {
+                subtitle += " Your " + user.getRequestedRole().getLabel() + " request is waiting for admin approval.";
+            }
             redirect = "/app?welcome";
         } else {
             Optional<User> existing = userService.findById(pending.userId());

@@ -164,6 +164,7 @@ a {
 }
 .alert--error { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-glow); }
 .alert--success { background: var(--success-soft); color: var(--success); border: 1px solid var(--success-glow); }
+.alert--info { background: var(--accent-soft); color: var(--text); border: 1px solid var(--accent-glow); }
 
 /* ---------- Top bar ---------- */
 .topbar {
@@ -193,6 +194,7 @@ a {
 .topbar__nav { display: flex; align-items: center; gap: 10px; }
 .topbar__user { display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .topbar__user form { margin: 0; }
+.topbar__admin { border-color: var(--accent); color: var(--accent); }
 
 .avatar {
   display: inline-grid;

@@ -52,7 +52,10 @@ public class UserService {
         return passwordEncoder.encode(rawPassword);
     }
 
-    /** Step 2 of sign-up: the code was right, so the account is finally saved. */
+    /**
+     * Step 2 of sign-up: the code was right, so the account is finally saved.
+     * A Teacher or CR sign-up starts as a Student with a pending request that an admin approves.
+     */
     @Transactional
     public User createVerified(PendingAuth pending) {
         User user = new User();
@@ -62,7 +65,9 @@ public class UserService {
         user.setFullName(pending.fullName());
         user.setDepartment(pending.department());
         user.setBatch(pending.batch());
-        user.setRole(pending.role());
+        Role chosen = pending.role() == null ? Role.STUDENT : pending.role();
+        user.setRole(Role.STUDENT);
+        user.setRequestedRole(chosen.needsApproval() ? chosen : null);
         user.setPasswordHash(pending.passwordHash());
         user.setTheme(pending.theme() == null ? Theme.DARK : pending.theme());
         return userRepository.save(user);
@@ -92,6 +97,11 @@ public class UserService {
         }
         return userRepository.findByEmail(normalizeEmail(email))
                 .filter(user -> passwordEncoder.matches(rawPassword, user.getPasswordHash()));
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<User> search(String query) {
+        return userRepository.search(query == null ? "" : query.trim());
     }
 
     @Transactional

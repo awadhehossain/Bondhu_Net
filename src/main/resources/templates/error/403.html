@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Not allowed', 'error')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="lost">
+    <svg class="lost__digits" data-pixel-text="403" role="img" aria-label="403"></svg>
+    <p class="lost__code">ERROR 403</p>
+    <h1 class="lost__title">You can't open this here.</h1>
+    <p class="muted lost__text">This part of BondhuNet belongs to another role, or the page expired.
+        Go back, reload the page and try again.</p>
+    <a class="btn btn--primary" th:href="@{/app}">Back to my channels</a>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

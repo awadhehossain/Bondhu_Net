@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Users · Admin', 'panel')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="panel">
+    <div class="panel__head">
+        <div>
+            <h1>Users</h1>
+            <p>Approve Teacher and CR requests, change roles, and block accounts.</p>
+        </div>
+        <nav th:replace="~{admin/tabs :: tabs}"></nav>
+    </div>
+
+    <div class="alert alert--success" role="status" th:if="${notice != null}" th:text="${notice}">Done.</div>
+    <div class="alert alert--error" role="alert" th:if="${error != null}" th:text="${error}">Not allowed.</div>
+
+    <section class="section card">
+        <div class="section__head">
+            <form class="search" th:action="@{/admin/users}" method="get" role="search">
+                <label class="sr-only" for="q">Search users</label>
+                <input class="input" id="q" name="q" type="search" th:value="${q}" placeholder="Search name, email or ID">
+                <button class="btn btn--ghost" type="submit">Search</button>
+            </form>
+            <span class="muted" th:text="${#lists.size(users)} + ' users'">0 users</span>
+        </div>
+
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Person</th><th>Role</th><th>Status</th><th>Change role</th><th>Actions</th></tr></thead>
+                <tbody>
+                <tr th:each="u : ${users}">
+                    <td>
+                        <div class="cell-main">
+                            <strong th:text="${u.fullName} + (${u.id == meId} ? ' (you)' : '')">Name</strong>
+                            <span th:text="${u.email} + ' · ' + ${u.studentId} + ' · ' + ${u.department} + ' ' + ${u.batch}">email · ID · CSE 221</span>
+                        </div>
+                    </td>
+                    <td><span class="badge" th:classappend="'badge--' + ${u.role.name()}" th:text="${u.role.label}">Student</span></td>
+                    <td>
+                        <span class="badge badge--blocked" th:if="${u.blocked}">Blocked</span>
+                        <span class="badge badge--pending" th:if="${!u.blocked and u.pendingApproval}"
+                              th:text="'Wants ' + ${u.requestedRole.label}">Wants Teacher</span>
+                        <span class="badge badge--active" th:if="${!u.blocked and !u.pendingApproval}">Active</span>
+                    </td>
+                    <td>
+                        <form class="inline-form" th:if="${u.id != meId}" th:action="@{/admin/users/{id}/role(id=${u.id})}" method="post">
+                            <label class="sr-only" th:for="'role-' + ${u.id}">Role</label>
+                            <select class="select select--tiny" th:id="'role-' + ${u.id}" name="role">
+                                <option th:each="r : ${allRoles}" th:value="${r}" th:text="${r.label}"
+                                        th:selected="${r == u.role}">Student</option>
+                            </select>
+                            <button class="btn btn--ghost btn--tiny" type="submit">Save</button>
+                        </form>
+                        <span class="muted" th:if="${u.id == meId}">—</span>
+                    </td>
+                    <td>
+                        <div class="actions" th:if="${u.id != meId}">
+                            <form th:if="${u.pendingApproval}" th:action="@{/admin/users/{id}/approve(id=${u.id})}" method="post">
+                                <button class="btn btn--ok btn--tiny" type="submit">Approve</button>
+                            </form>
+                            <form th:if="${u.pendingApproval}" th:action="@{/admin/users/{id}/reject(id=${u.id})}" method="post">
+                                <button class="btn btn--ghost btn--tiny" type="submit">Reject</button>
+                            </form>
+                            <form th:if="${!u.blocked and !u.admin}" th:action="@{/admin/users/{id}/block(id=${u.id})}" method="post">
+                                <button class="btn btn--danger btn--tiny" type="submit">Block</button>
+                            </form>
+                            <form th:if="${u.blocked}" th:action="@{/admin/users/{id}/unblock(id=${u.id})}" method="post">
+                                <button class="btn btn--ghost btn--tiny" type="submit">Unblock</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(users)}"><td colspan="5" class="empty-row">No users match that search.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

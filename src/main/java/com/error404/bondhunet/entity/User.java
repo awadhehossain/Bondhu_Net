@@ -47,6 +47,15 @@ public class User {
     @Column(name = "password_hash", nullable = false, length = 100)
     private String passwordHash;
 
+    /** Set when someone signs up as Teacher or CR: they stay a Student until an admin approves. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "requested_role")
+    private Role requestedRole;
+
+    /** A blocked user can't log in, and an open session is closed on the next page. */
+    @Column(nullable = false)
+    private boolean blocked;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Theme theme = Theme.DARK;
@@ -106,6 +115,17 @@ public class User {
 
     public String getPasswordHash() { return passwordHash; }
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+
+    public Role getRequestedRole() { return requestedRole; }
+    public void setRequestedRole(Role requestedRole) { this.requestedRole = requestedRole; }
+
+    public boolean isBlocked() { return blocked; }
+    public void setBlocked(boolean blocked) { this.blocked = blocked; }
+
+    /** True while a Teacher or CR request waits for an admin. */
+    public boolean isPendingApproval() { return requestedRole != null; }
+
+    public boolean isAdmin() { return role == Role.ADMIN; }
 
     public Theme getTheme() { return theme; }
     public void setTheme(Theme theme) { this.theme = theme; }
