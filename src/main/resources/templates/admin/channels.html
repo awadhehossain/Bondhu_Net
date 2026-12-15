@@ -34,8 +34,7 @@
                 <tr th:each="c : ${channels}">
                     <td>
                         <div class="cell-main">
-                            <strong th:unless="${c.privateChannel}"><a th:href="@{/app(channel=${c.name})}" th:text="${c.name}">general</a></strong>
-                            <strong th:if="${c.privateChannel}" th:text="${c.name}">batch-chat</strong>
+                            <a class="cell-link" th:href="@{/app(channel=${c.name})}" th:text="${c.name}">general</a>
                             <span th:text="${c.description}">description</span>
                         </div>
                     </td>

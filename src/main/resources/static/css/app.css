@@ -125,6 +125,7 @@
   font-weight: 600;
   white-space: nowrap;
 }
+.tag--admin { background: var(--btn-primary-bg); color: var(--btn-primary-fg); }
 .tag--quiet { background: var(--tile); color: var(--text-muted); font-weight: 500; }
 
 .messages {

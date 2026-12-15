@@ -26,6 +26,9 @@ public interface ChannelRepository extends JpaRepository<Channel, Long> {
     @Query("select c from Channel c left join fetch c.createdBy order by c.name")
     List<Channel> findAllWithCreator();
 
+    /** Every channel, public first, for the admin's channel list. */
+    List<Channel> findAllByOrderByPrivateChannelAscNameAsc();
+
     /** Public channels plus the private channels this user has joined. */
     @Query("""
             select c from Channel c

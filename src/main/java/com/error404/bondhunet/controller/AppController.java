@@ -90,6 +90,7 @@ public class AppController {
                 && Permissions.canPostNotice(me.getRole(), me.getId(), creatorId));
         model.addAttribute("canSeeMembersHere", selected != null && selected.isPrivateChannel()
                 && Permissions.canSeeMembers(me.getRole(), me.getId(), creatorId));
+        model.addAttribute("adminView", selected != null && channelService.isAdminView(userId, selected));
         model.addAttribute("welcome", welcome != null);
         networkModel.addTo(model);
         return "app";

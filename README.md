@@ -88,7 +88,7 @@ Private channel **#batch-chat** join code: **`404404`**
 | See members of their channels | | ✓ | ✓ | all |
 | Remove messages in their channels | | | ✓ | all |
 | Approve, block, change roles, edit profiles of users | | | | ✓ |
-| Change or delete any channel | | | | ✓ |
+| See every channel (public and private), change or delete it | | | | ✓ |
 
 Everyone can remove their own messages. The rules live in one class, `service/Permissions.java`,
 and every controller checks them on the server; hiding a button is never the only protection.
@@ -108,6 +108,9 @@ home-page counts all treat such an account as "not approved yet".
 - **Overview:** counts from MySQL, requests waiting for approval, recent admin actions
 - **Users:** search, approve or reject requests, change role, block or unblock (a blocked user is logged out on the next click)
 - **Channels:** make private or public, new join code, delete with its messages
+- The admin's dashboard lists **every channel, public and private**, and the admin can read and post in a
+  private channel without its join code (marked *Admin view*). The join code is shown to the admin and to the
+  channel's creator next to **Members**.
 - **Roles:** the task table above
 
 Every admin action and every message removed by a moderator is saved in the `audit_log` table.

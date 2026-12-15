@@ -56,10 +56,13 @@
                 <h1 class="feed__title">
                     <span class="feed__hash" th:text="${selected.privateChannel} ? '' : '#'">#</span><span th:text="${selected.name}">general</span>
                     <span class="tag" th:if="${selected.privateChannel}">Private</span>
+                    <span class="tag tag--admin" th:if="${adminView}" title="You see this private channel because you are an admin">Admin view</span>
                 </h1>
                 <p class="muted feed__desc" th:text="${selected.description}">Channel description</p>
             </div>
             <div class="feed__actions">
+                <span class="tag tag--quiet tabular" th:if="${canSeeMembersHere}"
+                      th:text="'Join code ' + ${selected.joinCode}" title="Share this code with people who should join">Join code 404404</span>
                 <a class="btn btn--ghost btn--tiny" th:if="${canSeeMembersHere}"
                    th:href="@{/channels/{name}/members(name=${selected.name})}">Members</a>
                 <span class="tag tag--quiet" title="Messages are ordered by Lamport clock, not wall-clock time">Ordered by Lamport clock</span>

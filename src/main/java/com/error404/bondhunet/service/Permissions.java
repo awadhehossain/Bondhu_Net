@@ -22,7 +22,7 @@ import java.util.Set;
  *   See members of own channels          x       x       x (all)
  *   Remove messages in own channels              x       x (all)
  *   Manage users, roles, profiles                        x
- *   Change or delete any channel                         x
+ *   See, change or delete any channel                    x   (public and private)
  */
 public final class Permissions {
 
@@ -36,7 +36,7 @@ public final class Permissions {
         SEE_MEMBERS("See who is in their channels"),
         REMOVE_MESSAGES("Remove messages in their channels"),
         MANAGE_USERS("Approve, block, change roles and edit profiles of users"),
-        MANAGE_ALL_CHANNELS("Change or delete any channel");
+        MANAGE_ALL_CHANNELS("See every channel (public and private), change or delete it");
 
         private final String label;
 

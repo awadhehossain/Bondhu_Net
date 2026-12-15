@@ -42,8 +42,15 @@ public class ChannelService {
         this.userRepository = userRepository;
     }
 
+    /**
+     * Channels shown in this user's list: public ones plus the private ones they joined.
+     * An admin sees every channel, public and private, without a join code.
+     */
     @Transactional(readOnly = true)
     public List<Channel> visibleTo(Long userId) {
+        if (isAdmin(userId)) {
+            return channelRepository.findAllByOrderByPrivateChannelAscNameAsc();
+        }
         return channelRepository.findVisibleTo(userId);
     }
 
@@ -57,9 +64,24 @@ public class ChannelService {
         return channelRepository.findById(id);
     }
 
+    /** May this user read and post here? Public: everyone. Private: members, and every admin. */
     @Transactional(readOnly = true)
     public boolean canAccess(Long userId, Channel channel) {
-        return !channel.isPrivateChannel() || memberRepository.existsByUserIdAndChannelId(userId, channel.getId());
+        return !channel.isPrivateChannel()
+                || memberRepository.existsByUserIdAndChannelId(userId, channel.getId())
+                || isAdmin(userId);
+    }
+
+    /** True when this user may open the private channel only because they are an admin. */
+    @Transactional(readOnly = true)
+    public boolean isAdminView(Long userId, Channel channel) {
+        return channel.isPrivateChannel()
+                && !memberRepository.existsByUserIdAndChannelId(userId, channel.getId())
+                && isAdmin(userId);
+    }
+
+    private boolean isAdmin(Long userId) {
+        return userId != null && userRepository.findById(userId).map(User::isAdmin).orElse(false);
     }
 
     /** Message count per channel id, for the badges in the channel list. */
