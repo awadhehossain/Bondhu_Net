@@ -15,8 +15,8 @@ class PermissionsTest {
     private static final Long SOMEONE_ELSE = 9L;
 
     @Test
-    void studentsOnlyChatAndJoin() {
-        assertEquals(java.util.Set.of(Task.CHAT, Task.JOIN_PRIVATE), Permissions.tasksFor(Role.STUDENT));
+    void studentsChatJoinAndSeeProfiles() {
+        assertEquals(java.util.Set.of(Task.CHAT, Task.PROFILES, Task.JOIN_PRIVATE), Permissions.tasksFor(Role.STUDENT));
         assertFalse(Permissions.canCreateChannel(Role.STUDENT));
         assertFalse(Permissions.canPostNotice(Role.STUDENT, ME, ME));
     }
@@ -55,6 +55,18 @@ class PermissionsTest {
         }
         assertTrue(Permissions.canDeleteMessage(Role.ADMIN, ME, SOMEONE_ELSE, SOMEONE_ELSE));
         assertTrue(Permissions.canSeeMembers(Role.ADMIN, ME, SOMEONE_ELSE));
+    }
+
+    @Test
+    void everyoneEditsOnlyTheirOwnProfileExceptAdmins() {
+        assertTrue(Permissions.canEditProfile(Role.STUDENT, ME, ME));
+        assertFalse(Permissions.canEditProfile(Role.STUDENT, ME, SOMEONE_ELSE));
+        assertFalse(Permissions.canEditProfile(Role.TEACHER, ME, SOMEONE_ELSE));
+        assertTrue(Permissions.canEditProfile(Role.ADMIN, ME, SOMEONE_ELSE));
+        assertFalse(Permissions.canEditProfile(Role.ADMIN, null, SOMEONE_ELSE));
+        for (Role role : Role.values()) {
+            assertTrue(Permissions.can(role, Task.PROFILES), role.name());
+        }
     }
 
     @Test

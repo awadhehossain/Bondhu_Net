@@ -30,6 +30,8 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
 
     long countByChannelId(Long channelId);
 
+    long countByAuthorId(Long authorId);
+
     @Query("select coalesce(max(m.lamportClock), 0) from Message m")
     long findMaxLamportClock();
 

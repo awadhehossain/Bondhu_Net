@@ -14,26 +14,28 @@ import java.util.Set;
  *
  *                              Student  CR    Teacher  Admin
  *   Read and chat                 x      x       x       x
+ *   See all profiles, edit own    x      x       x       x
  *   Join private with a code      x      x       x       x
  *   Post official notices                own     x       x
  *   Create private channels              x       x       x
  *   Create public channels                       x       x
  *   See members of own channels          x       x       x (all)
  *   Remove messages in own channels              x       x (all)
- *   Manage users and roles                               x
+ *   Manage users, roles, profiles                        x
  *   Change or delete any channel                         x
  */
 public final class Permissions {
 
     public enum Task {
         CHAT("Read and chat in channels"),
+        PROFILES("See everyone's profile and edit their own"),
         JOIN_PRIVATE("Join private channels with a code"),
         POST_NOTICE("Post official notices"),
         CREATE_PRIVATE_CHANNEL("Create private channels"),
         CREATE_PUBLIC_CHANNEL("Create public channels"),
         SEE_MEMBERS("See who is in their channels"),
         REMOVE_MESSAGES("Remove messages in their channels"),
-        MANAGE_USERS("Approve, block and change roles of users"),
+        MANAGE_USERS("Approve, block, change roles and edit profiles of users"),
         MANAGE_ALL_CHANNELS("Change or delete any channel");
 
         private final String label;
@@ -55,10 +57,10 @@ public final class Permissions {
             return EnumSet.noneOf(Task.class);
         }
         return switch (role) {
-            case STUDENT -> EnumSet.of(Task.CHAT, Task.JOIN_PRIVATE);
-            case CR -> EnumSet.of(Task.CHAT, Task.JOIN_PRIVATE, Task.POST_NOTICE,
+            case STUDENT -> EnumSet.of(Task.CHAT, Task.PROFILES, Task.JOIN_PRIVATE);
+            case CR -> EnumSet.of(Task.CHAT, Task.PROFILES, Task.JOIN_PRIVATE, Task.POST_NOTICE,
                     Task.CREATE_PRIVATE_CHANNEL, Task.SEE_MEMBERS);
-            case TEACHER -> EnumSet.of(Task.CHAT, Task.JOIN_PRIVATE, Task.POST_NOTICE,
+            case TEACHER -> EnumSet.of(Task.CHAT, Task.PROFILES, Task.JOIN_PRIVATE, Task.POST_NOTICE,
                     Task.CREATE_PRIVATE_CHANNEL, Task.CREATE_PUBLIC_CHANNEL, Task.SEE_MEMBERS,
                     Task.REMOVE_MESSAGES);
             case ADMIN -> EnumSet.allOf(Task.class);
@@ -113,6 +115,14 @@ public final class Permissions {
             return true;
         }
         return can(role, Task.SEE_MEMBERS) && isOwner(userId, channelCreatorId);
+    }
+
+    /** Your own profile, or anyone's if you are an Admin. Password and phone stay with the owner. */
+    public static boolean canEditProfile(Role role, Long userId, Long profileId) {
+        if (userId == null || profileId == null) {
+            return false;
+        }
+        return userId.equals(profileId) || role == Role.ADMIN;
     }
 
     private static boolean isOwner(Long userId, Long channelCreatorId) {

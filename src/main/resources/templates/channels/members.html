@@ -25,7 +25,7 @@
                 <thead><tr><th>Name</th><th>Role</th><th>ID</th><th>Department</th></tr></thead>
                 <tbody>
                 <tr th:each="u : ${members}">
-                    <td><div class="cell-main"><strong th:text="${u.fullName}">Name</strong><span th:text="${u.email}">email</span></div></td>
+                    <td><div class="cell-main"><a class="cell-link" th:href="@{/users/{id}(id=${u.id})}" th:text="${u.fullName}">Name</a><span th:text="${u.email}">email</span></div></td>
                     <td><span class="badge" th:classappend="'badge--' + ${u.role.name()}" th:text="${u.role.label}">Student</span></td>
                     <td class="tabular" th:text="${u.studentId}">011221000</td>
                     <td th:text="${u.department} + ' ' + ${u.batch}">CSE 221</td>

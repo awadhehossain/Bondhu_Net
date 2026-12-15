@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head(${profile.fullName}, 'panel')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="panel profile">
+    <div class="alert alert--success" role="status" th:if="${notice != null}" th:text="${notice}">Profile saved.</div>
+
+    <section class="profile-head card">
+        <span class="avatar avatar--xl" th:text="${profile.initials}">AH</span>
+        <div class="profile-head__text">
+            <h1 th:text="${profile.fullName}">Awadhe Hossain</h1>
+            <div class="profile-head__meta">
+                <span class="badge" th:classappend="'badge--' + ${profile.role.name()}" th:text="${profile.role.label}">Student</span>
+                <span class="badge badge--pending" th:if="${profile.pendingApproval}"
+                      th:text="'Wants ' + ${profile.requestedRole.label}">Wants Teacher</span>
+                <span class="badge badge--blocked" th:if="${profile.blocked}">Blocked</span>
+                <span class="muted" th:text="${profile.department} + ' · Batch ' + ${profile.batch}">CSE · Batch 221</span>
+            </div>
+            <p class="profile-head__bio" th:if="${profile.bio != null}" th:text="${profile.bio}">Bio</p>
+            <p class="profile-head__bio muted" th:if="${profile.bio == null and isMe}">Add a few words about yourself with Edit profile.</p>
+        </div>
+        <div class="profile-head__actions">
+            <a class="btn btn--primary btn--small" th:if="${canEdit}" th:href="@{/users/{id}/edit(id=${profile.id})}"
+               th:text="${isMe} ? 'Edit profile' : 'Edit as admin'">Edit profile</a>
+            <a class="btn btn--ghost btn--small" th:href="@{/people}">All people</a>
+        </div>
+    </section>
+
+    <div class="profile-grid">
+        <section class="section card">
+            <div class="section__head"><h2>Details</h2></div>
+            <dl class="details">
+                <dt>Student / staff ID</dt><dd class="tabular" th:text="${profile.studentId}">011221077</dd>
+                <dt>University email</dt><dd th:text="${profile.email}">name@uiu.ac.bd</dd>
+                <dt th:if="${showPhone}">Mobile</dt>
+                <dd class="tabular" th:if="${showPhone}"><span th:text="${maskedPhone}">017•••••678</span>
+                    <span class="muted" th:text="${isMe} ? '· only you and admins see this' : '· only the owner and admins see this'">· only you and admins see this</span></dd>
+                <dt>Joined</dt><dd th:text="${#temporals.format(profile.createdAt, 'd MMMM yyyy')}">15 December 2026</dd>
+            </dl>
+        </section>
+
+        <section class="section card">
+            <div class="section__head"><h2>Activity</h2></div>
+            <div class="mini-stats mini-stats--two">
+                <div class="mini-stat"><span class="mini-stat__value tabular" th:text="${activity.messages()}">0</span><span class="mini-stat__label">Messages</span></div>
+                <div class="mini-stat"><span class="mini-stat__value tabular" th:text="${activity.channelsCreated()}">0</span><span class="mini-stat__label">Channels created</span></div>
+            </div>
+        </section>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

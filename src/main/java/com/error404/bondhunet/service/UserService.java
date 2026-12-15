@@ -98,6 +98,11 @@ public class UserService {
 
     /** Step 1 of login: email and password. A code is still needed before the session starts. */
     @Transactional(readOnly = true)
+    public Optional<User> findByEmail(String email) {
+        return email == null ? Optional.empty() : userRepository.findByEmail(normalizeEmail(email));
+    }
+
+    @Transactional(readOnly = true)
     public Optional<User> authenticate(String email, String rawPassword) {
         if (email == null || rawPassword == null) {
             return Optional.empty();
@@ -109,6 +114,27 @@ public class UserService {
     @Transactional(readOnly = true)
     public java.util.List<User> search(String query) {
         return userRepository.search(query == null ? "" : query.trim());
+    }
+
+    /** True when the typed password matches the account's BCrypt hash. */
+    public boolean passwordMatches(User user, String rawPassword) {
+        return rawPassword != null && passwordEncoder.matches(rawPassword, user.getPasswordHash());
+    }
+
+    /** Saves a new password (BCrypt hash only). */
+    @Transactional
+    public User changePassword(Long userId, String rawPassword) {
+        User user = userRepository.findById(userId).orElseThrow();
+        user.setPasswordHash(passwordEncoder.encode(rawPassword));
+        return user;
+    }
+
+    /** Saves a new mobile number after its 6-digit code was verified. */
+    @Transactional
+    public User changePhone(Long userId, String phone) {
+        User user = userRepository.findById(userId).orElseThrow();
+        user.setPhone(phone);
+        return user;
     }
 
     @Transactional

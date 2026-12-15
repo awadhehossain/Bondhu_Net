@@ -36,7 +36,7 @@
                 <tr th:each="u : ${users}">
                     <td>
                         <div class="cell-main">
-                            <strong th:text="${u.fullName} + (${u.id == meId} ? ' (you)' : '')">Name</strong>
+                            <a class="cell-link" th:href="@{/users/{id}(id=${u.id})}" th:text="${u.fullName} + (${u.id == meId} ? ' (you)' : '')">Name</a>
                             <span th:text="${u.email} + ' · ' + ${u.studentId} + ' · ' + ${u.department} + ' ' + ${u.batch}">email · ID · CSE 221</span>
                         </div>
                     </td>

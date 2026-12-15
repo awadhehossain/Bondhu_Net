@@ -13,7 +13,7 @@
         <div class="me">
             <span class="avatar avatar--large" th:text="${currentUser.initials}">AH</span>
             <div class="me__text">
-                <strong th:text="${currentUser.fullName}">Name</strong>
+                <a class="me__name" th:href="@{/profile}" th:text="${currentUser.fullName}">Name</a>
                 <span class="muted" th:text="${currentUser.role.label} + ' · ' + ${currentUser.department} + ' ' + ${currentUser.batch}">Student · CSE 221</span>
             </div>
         </div>
@@ -79,7 +79,8 @@
                 <span class="avatar msg__avatar" th:text="${#strings.substring(m.authorName, 0, 1)}">D</span>
                 <div class="msg__body">
                     <div class="msg__meta">
-                        <strong th:text="${m.authorName}">Demo Teacher</strong>
+                        <a class="msg__author" th:if="${m.authorId != null}" th:href="@{/users/{id}(id=${m.authorId})}" th:text="${m.authorName}">Demo Teacher</a>
+                        <strong th:if="${m.authorId == null}" th:text="${m.authorName}">Removed user</strong>
                         <time class="muted tabular" th:datetime="${m.createdAt}" th:text="${#temporals.format(m.createdAt, 'd MMM, HH:mm')}">14 Dec, 10:00</time>
                         <span class="lamport tabular" th:text="'L' + ${m.lamportClock}" title="Lamport clock">L1</span>
                         <span class="notice-badge" th:if="${m.type.name() == 'NOTICE'}">Notice</span>

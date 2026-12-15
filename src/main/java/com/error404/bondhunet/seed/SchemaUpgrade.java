@@ -10,7 +10,8 @@ import java.util.List;
 /**
  * Small fixes that Hibernate's ddl-auto=update can't do by itself.
  * Hibernate adds new columns and tables, but never changes an existing MySQL ENUM column,
- * so a database made in Phase 1 doesn't know the new ADMIN role. This adds it once.
+ * so an older database doesn't know new enum values (the ADMIN role, the password-reset
+ * and phone-change code purposes). This adds them once.
  */
 @Component
 public class SchemaUpgrade {
@@ -24,19 +25,35 @@ public class SchemaUpgrade {
     }
 
     public void run() {
+        widenEnum("users", "role", "'STUDENT','CR','TEACHER','ADMIN'");
+        widenEnum("otp_codes", "purpose", "'REGISTER','LOGIN','RESET_PASSWORD','CHANGE_PHONE'");
+    }
+
+    /** If the MySQL ENUM column misses any of the values, redefine it with all of them. */
+    private void widenEnum(String table, String column, String values) {
         try {
             List<String> types = jdbc.queryForList("""
                     SELECT COLUMN_TYPE FROM information_schema.COLUMNS
-                    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'role'
-                    """, String.class);
-            if (types.isEmpty() || !types.get(0).toLowerCase().startsWith("enum(") || types.get(0).contains("'ADMIN'")) {
+                    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?
+                    """, String.class, table, column);
+            if (types.isEmpty() || !types.get(0).toLowerCase().startsWith("enum(")) {
                 return;
             }
-            jdbc.execute("ALTER TABLE users MODIFY role ENUM('STUDENT','CR','TEACHER','ADMIN') NOT NULL");
-            log.info("Database upgraded: users.role now accepts ADMIN.");
+            String current = types.get(0);
+            boolean missing = false;
+            for (String value : values.split(",")) {
+                if (!current.contains(value)) {
+                    missing = true;
+                }
+            }
+            if (!missing) {
+                return;
+            }
+            jdbc.execute("ALTER TABLE " + table + " MODIFY " + column + " ENUM(" + values + ") NOT NULL");
+            log.info("Database upgraded: {}.{} now accepts {}.", table, column, values);
         } catch (RuntimeException e) {
-            log.warn("Couldn't add ADMIN to users.role ({}). Drop the bondhunet database once, "
-                    + "or see README section 1.", e.getMessage());
+            log.warn("Couldn't upgrade {}.{} ({}). Drop the bondhunet database once, or see README "
+                    + "Troubleshooting.", table, column, e.getMessage());
         }
     }
 }

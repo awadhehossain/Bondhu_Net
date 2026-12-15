@@ -35,6 +35,7 @@
                 <input class="input" id="password" type="password" th:field="*{password}"
                        autocomplete="current-password" required>
                 <span class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></span>
+                <a class="auth__forgot" th:href="@{/forgot-password}">Forgot password?</a>
             </div>
 
             <button class="btn btn--primary btn--block" type="submit">Continue</button>

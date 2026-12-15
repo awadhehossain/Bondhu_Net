@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('New password', 'auth')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="auth">
+    <section class="auth__card auth__card--narrow card">
+        <div class="auth__badge"><svg class="pixel-icon" data-pixel="lock" aria-hidden="true"></svg></div>
+        <h1 class="auth__title">Choose a new password</h1>
+        <p class="auth__subtitle muted">Your code was right. Pick a password with at least 8 characters.</p>
+
+        <form th:action="@{/reset-password}" th:object="${form}" method="post" novalidate>
+            <div class="field" th:classappend="${#fields.hasErrors('password')} ? 'has-error'">
+                <label for="password">New password</label>
+                <input class="input" id="password" type="password" th:field="*{password}"
+                       autocomplete="new-password" minlength="8" autofocus required>
+                <span class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></span>
+            </div>
+            <div class="field" th:classappend="${#fields.hasErrors('confirmPassword')} ? 'has-error'">
+                <label for="confirmPassword">Type it again</label>
+                <input class="input" id="confirmPassword" type="password" th:field="*{confirmPassword}"
+                       autocomplete="new-password" required>
+                <span class="field-error" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}"></span>
+            </div>
+            <button class="btn btn--primary btn--block" type="submit">Save password</button>
+        </form>
+    </section>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

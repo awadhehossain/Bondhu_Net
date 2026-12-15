@@ -13,6 +13,7 @@ CREATE TABLE users (
   full_name VARCHAR(100) NOT NULL,
   department VARCHAR(50),
   batch VARCHAR(10),
+  bio VARCHAR(160),                            -- "about" text on the profile
   role ENUM('STUDENT','CR','TEACHER','ADMIN') NOT NULL DEFAULT 'STUDENT',
   requested_role ENUM('STUDENT','CR','TEACHER','ADMIN') NULL,  -- Teacher/CR sign-up waiting for admin approval
   blocked BIT NOT NULL DEFAULT 0,                              -- blocked users can't log in
@@ -25,7 +26,7 @@ CREATE TABLE users (
 CREATE TABLE otp_codes (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   email VARCHAR(150) NOT NULL,
-  purpose ENUM('REGISTER','LOGIN') NOT NULL,
+  purpose ENUM('REGISTER','LOGIN','RESET_PASSWORD','CHANGE_PHONE') NOT NULL,
   code_hash VARCHAR(100) NOT NULL,
   expires_at DATETIME NOT NULL,
   attempts INT NOT NULL DEFAULT 0,

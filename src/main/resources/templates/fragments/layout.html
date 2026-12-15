@@ -41,9 +41,12 @@
             <a class="btn btn--ghost btn--small hide-sm" th:href="@{/app}">Dashboard</a>
             <a class="btn btn--ghost btn--small hide-sm" th:href="@{/notices}">Notices</a>
             <a class="btn btn--ghost btn--small hide-sm" th:href="@{/network}">Network</a>
+            <a class="btn btn--ghost btn--small hide-sm" th:href="@{/people}">People</a>
             <a class="btn btn--ghost btn--small hide-sm topbar__admin" th:if="${currentUser.admin}" th:href="@{/admin}">Admin</a>
-            <span class="avatar" th:text="${currentUser.initials}" aria-hidden="true">AH</span>
-            <span class="topbar__name" th:text="${currentUser.fullName}">Name</span>
+            <a class="topbar__me" th:href="@{/profile}" title="My profile">
+                <span class="avatar" th:text="${currentUser.initials}" aria-hidden="true">AH</span>
+                <span class="topbar__name" th:text="${currentUser.fullName}">Name</span>
+            </a>
             <form th:action="@{/logout}" method="post">
                 <button class="btn btn--ghost btn--small" type="submit">Log out</button>
             </form>

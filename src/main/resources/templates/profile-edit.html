@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Edit profile', 'panel')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="panel">
+    <div class="panel__head">
+        <div>
+            <h1 th:text="${isMe} ? 'Edit my profile' : ('Edit ' + ${target.fullName})">Edit my profile</h1>
+            <p th:if="${isMe}">Change what others see, your password and your mobile number.</p>
+            <p th:unless="${isMe}">As admin you can change this person's name, department, batch and bio. This is saved in the audit log.</p>
+        </div>
+        <a class="btn btn--ghost btn--small" th:href="@{/users/{id}(id=${target.id})}">Back to profile</a>
+    </div>
+
+    <div class="edit-grid">
+        <!-- 1. Profile info (owner or admin) -->
+        <form class="section card" th:action="@{/users/{id}/edit(id=${target.id})}" th:object="${profileForm}" method="post" novalidate>
+            <div class="section__head"><h2>Profile</h2></div>
+            <div class="field" th:classappend="${#fields.hasErrors('fullName')} ? 'has-error'">
+                <label for="fullName">Full name</label>
+                <input class="input" id="fullName" th:field="*{fullName}" maxlength="100" autocomplete="name" required>
+                <span class="field-error" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></span>
+            </div>
+            <div class="edit-row">
+                <div class="field" th:classappend="${#fields.hasErrors('department')} ? 'has-error'">
+                    <label for="department">Department</label>
+                    <select class="select" id="department" th:field="*{department}">
+                        <option th:each="d : ${departments}" th:value="${d}" th:text="${d}">CSE</option>
+                    </select>
+                    <span class="field-error" th:if="${#fields.hasErrors('department')}" th:errors="*{department}"></span>
+                </div>
+                <div class="field" th:classappend="${#fields.hasErrors('batch')} ? 'has-error'">
+                    <label for="batch">Batch</label>
+                    <input class="input tabular" id="batch" th:field="*{batch}" maxlength="4" inputmode="numeric" required>
+                    <span class="field-error" th:if="${#fields.hasErrors('batch')}" th:errors="*{batch}"></span>
+                </div>
+            </div>
+            <div class="field" th:classappend="${#fields.hasErrors('bio')} ? 'has-error'">
+                <label for="bio">About <span class="muted">(optional, shown on the profile)</span></label>
+                <textarea class="textarea" id="bio" th:field="*{bio}" rows="3" maxlength="160"
+                          placeholder="CSE 221 · interested in networks and Spring Boot"></textarea>
+                <span class="field-error" th:if="${#fields.hasErrors('bio')}" th:errors="*{bio}"></span>
+            </div>
+            <p class="muted field-note">Email and ID can't be changed here because they prove who you are.</p>
+            <button class="btn btn--primary" type="submit">Save profile</button>
+        </form>
+
+        <div class="edit-side" th:if="${isMe}">
+            <!-- 2. Password (owner only) -->
+            <form class="section card" th:action="@{/profile/password}" th:object="${passwordForm}" method="post" novalidate>
+                <div class="section__head"><h2>Password</h2></div>
+                <div class="field" th:classappend="${#fields.hasErrors('currentPassword')} ? 'has-error'">
+                    <label for="currentPassword">Current password</label>
+                    <input class="input" id="currentPassword" type="password" th:field="*{currentPassword}" autocomplete="current-password" required>
+                    <span class="field-error" th:if="${#fields.hasErrors('currentPassword')}" th:errors="*{currentPassword}"></span>
+                </div>
+                <div class="field" th:classappend="${#fields.hasErrors('password')} ? 'has-error'">
+                    <label for="password">New password</label>
+                    <input class="input" id="password" type="password" th:field="*{password}" autocomplete="new-password" minlength="8" required>
+                    <span class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></span>
+                </div>
+                <div class="field" th:classappend="${#fields.hasErrors('confirmPassword')} ? 'has-error'">
+                    <label for="confirmPassword">Type it again</label>
+                    <input class="input" id="confirmPassword" type="password" th:field="*{confirmPassword}" autocomplete="new-password" required>
+                    <span class="field-error" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}"></span>
+                </div>
+                <button class="btn btn--ghost" type="submit">Change password</button>
+            </form>
+
+            <!-- 3. Mobile number (owner only, checked with a code) -->
+            <form class="section card" th:action="@{/profile/phone}" th:object="${phoneForm}" method="post" novalidate>
+                <div class="section__head">
+                    <div>
+                        <h2>Mobile number</h2>
+                        <p>Now <strong class="tabular" th:text="${maskedPhone}">017•••••678</strong>. We'll text a code to the new number first.</p>
+                    </div>
+                </div>
+                <div class="field" th:classappend="${#fields.hasErrors('phone')} ? 'has-error'">
+                    <label for="phone">New number</label>
+                    <input class="input tabular" id="phone" type="tel" th:field="*{phone}" placeholder="01712345678" autocomplete="tel" required>
+                    <span class="field-error" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></span>
+                </div>
+                <button class="btn btn--ghost" type="submit">Send code</button>
+            </form>
+        </div>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

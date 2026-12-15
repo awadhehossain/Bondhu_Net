@@ -47,7 +47,11 @@ public class User {
     @Column(name = "password_hash", nullable = false, length = 100)
     private String passwordHash;
 
-    /** Set when someone signs up as Teacher or CR: they stay a Student until an admin approves. */
+    /** A few words about the person, shown on their profile. */
+    @Column(length = 160)
+    private String bio;
+
+    /** Set when someone signs up as Teacher or CR: the account can't log in until an admin approves. */
     @Enumerated(EnumType.STRING)
     @Column(name = "requested_role")
     private Role requestedRole;
@@ -109,6 +113,9 @@ public class User {
 
     public String getBatch() { return batch; }
     public void setBatch(String batch) { this.batch = batch; }
+
+    public String getBio() { return bio; }
+    public void setBio(String bio) { this.bio = bio; }
 
     public Role getRole() { return role; }
     public void setRole(Role role) { this.role = role; }

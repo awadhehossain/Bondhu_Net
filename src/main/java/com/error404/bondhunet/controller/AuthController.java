@@ -8,6 +8,7 @@ import com.error404.bondhunet.entity.Role;
 import com.error404.bondhunet.entity.Theme;
 import com.error404.bondhunet.entity.User;
 import com.error404.bondhunet.service.AuthFlowService;
+import com.error404.bondhunet.service.Departments;
 import com.error404.bondhunet.service.AuthFlowService.VerifyOutcome;
 import com.error404.bondhunet.service.PhoneNumbers;
 import com.error404.bondhunet.service.SmsService;
@@ -36,8 +37,6 @@ import java.util.Optional;
 @Controller
 public class AuthController {
 
-    private static final List<String> DEPARTMENTS =
-            List.of("CSE", "EEE", "Civil", "BBA", "Economics", "Pharmacy", "English", "Other");
 
     private final UserService userService;
     private final ThemeService themeService;
@@ -56,7 +55,7 @@ public class AuthController {
 
     @ModelAttribute("departments")
     public List<String> departments() {
-        return DEPARTMENTS;
+        return Departments.ALL;
     }
 
     /** Student, CR and Teacher only: nobody can sign up as Admin. */
@@ -106,7 +105,7 @@ public class AuthController {
             // Someone edited the form by hand to ask for Admin
             errors.rejectValue("role", "invalid", "Please choose Student, Class representative or Teacher.");
         }
-        if (form.getDepartment() != null && !DEPARTMENTS.contains(form.getDepartment())) {
+        if (form.getDepartment() != null && !Departments.ALL.contains(form.getDepartment())) {
             errors.rejectValue("department", "invalid", "Please choose a department from the list.");
         }
         if (errors.hasErrors()) {
@@ -124,7 +123,8 @@ public class AuthController {
     @GetMapping("/login")
     public String loginPage(@RequestParam(required = false) String next,
                             @RequestParam(required = false) String blocked,
-                            @RequestParam(required = false) String pending, Model model) {
+                            @RequestParam(required = false) String pending,
+                            @RequestParam(required = false) String reset, Model model) {
         model.addAttribute("form", new LoginForm());
         model.addAttribute("next", safeNext(next));
         if (blocked != null) {
@@ -133,6 +133,9 @@ public class AuthController {
         if (pending != null) {
             model.addAttribute("loginInfo",
                     "Your request is with the admin. You can log in here once it's approved.");
+        }
+        if (reset != null) {
+            model.addAttribute("loginInfo", "Password changed. Log in with your new password.");
         }
         return "login";
     }
@@ -209,6 +212,25 @@ public class AuthController {
     private void addVerifyModel(PendingAuth pending, Model model) {
         model.addAttribute("maskedPhone", PhoneNumbers.mask(pending.phone()));
         model.addAttribute("isRegister", pending.isRegister());
+        model.addAttribute("stepLabel", pending.purpose().getStepLabel());
+        switch (pending.purpose()) {
+            case REGISTER -> {
+                model.addAttribute("backUrl", "/register");
+                model.addAttribute("backText", "← Change my details");
+            }
+            case RESET_PASSWORD -> {
+                model.addAttribute("backUrl", "/forgot-password");
+                model.addAttribute("backText", "← Use a different email");
+            }
+            case CHANGE_PHONE -> {
+                model.addAttribute("backUrl", "/profile/edit");
+                model.addAttribute("backText", "← Back to my profile");
+            }
+            default -> {
+                model.addAttribute("backUrl", "/login");
+                model.addAttribute("backText", "← Back to login");
+            }
+        }
         model.addAttribute("resendIn", authFlow.secondsUntilResend(pending));
         model.addAttribute("smsEnabled", smsService.isEnabled());
     }

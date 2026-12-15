@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Forgot password', 'auth')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="auth">
+    <section class="auth__card auth__card--narrow card">
+        <div class="auth__badge"><svg class="pixel-icon" data-pixel="lock" aria-hidden="true"></svg></div>
+        <h1 class="auth__title">Forgot your password?</h1>
+        <p class="auth__subtitle muted">Enter your university email. We'll text a 6-digit code to the phone on your account.</p>
+
+        <div class="alert alert--error" role="alert" th:if="${formError != null}" th:text="${formError}">
+            That reset took too long.
+        </div>
+
+        <form th:action="@{/forgot-password}" th:object="${form}" method="post" novalidate>
+            <div class="field" th:classappend="${#fields.hasErrors('email')} ? 'has-error'">
+                <label for="email">University email</label>
+                <input class="input" id="email" type="email" th:field="*{email}"
+                       autocomplete="username" placeholder="name@uiu.ac.bd" autofocus required>
+                <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span>
+            </div>
+            <button class="btn btn--primary btn--block" type="submit">Send code</button>
+        </form>
+
+        <p class="auth__switch muted">Remembered it? <a th:href="@{/login}">Back to login</a></p>
+    </section>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

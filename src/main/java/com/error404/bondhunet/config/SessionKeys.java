@@ -9,6 +9,10 @@ public final class SessionKeys {
     /** Cookie that remembers the theme for guests and avoids a flash of the wrong theme. */
     public static final String THEME_COOKIE = "bn_theme";
 
+    /** Forgot password: the user whose code was accepted, and until when (epoch millis) they may set a new password. */
+    public static final String RESET_USER_ID = "resetUid";
+    public static final String RESET_UNTIL = "resetUntil";
+
     /** HttpSession attribute holding this session's CSRF token. */
     public static final String CSRF_TOKEN = "csrf";
 

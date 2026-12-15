@@ -48,7 +48,8 @@
                 <span class="notice-badge">Notice</span>
                 <a th:href="@{/app(channel=${n.channel.name})}" th:text="${n.channel.name}">general</a>
                 <span class="muted">·</span>
-                <strong th:text="${n.authorName}">Demo Teacher</strong>
+                <a class="notice-card__author" th:if="${n.authorId != null}" th:href="@{/users/{id}(id=${n.authorId})}" th:text="${n.authorName}">Demo Teacher</a>
+                <strong th:if="${n.authorId == null}" th:text="${n.authorName}">Removed user</strong>
                 <time class="muted tabular" th:datetime="${n.createdAt}" th:text="${#temporals.format(n.createdAt, 'd MMM, HH:mm')}">14 Dec, 10:00</time>
             </div>
             <p th:text="${n.content}">Notice text</p>

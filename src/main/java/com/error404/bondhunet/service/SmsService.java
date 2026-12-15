@@ -59,13 +59,12 @@ public class SmsService {
     }
 
     public void sendCode(String phone, String code, OtpPurpose purpose, long validMinutes) {
-        String text = "BondhuNet code: " + code + ". Use it to "
-                + (purpose == OtpPurpose.REGISTER ? "finish sign-up" : "log in")
+        String text = "BondhuNet code: " + code + ". Use it to " + purpose.getSmsAction()
                 + ". Valid " + validMinutes + " min. Don't share it.";
 
         if (!isEnabled()) {
             log.warn("[DEV MODE] SMS is off, so nothing was sent. {} code for {} is {}",
-                    purpose == OtpPurpose.REGISTER ? "Sign-up" : "Login", phone, code);
+                    purpose.getStepLabel(), phone, code);
             return;
         }
         pool.submit(() -> send(phone, text));

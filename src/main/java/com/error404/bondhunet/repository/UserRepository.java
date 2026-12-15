@@ -55,4 +55,21 @@ public interface UserRepository extends JpaRepository<User, Long> {
             order by u.createdAt desc
             """)
     List<User> search(@org.springframework.data.repository.query.Param("q") String q);
+
+    /**
+     * People directory: approved, unblocked accounts matching the search (name, ID or department)
+     * and the role filter (null = every role), sorted by name.
+     */
+    @Query("""
+            select u from User u
+            where u.requestedRole is null and u.blocked = false
+              and (:role is null or u.role = :role)
+              and (:q = ''
+                   or lower(u.fullName) like lower(concat('%', :q, '%'))
+                   or lower(u.studentId) like lower(concat('%', :q, '%'))
+                   or lower(u.department) like lower(concat('%', :q, '%')))
+            order by u.fullName
+            """)
+    List<User> people(@org.springframework.data.repository.query.Param("q") String q,
+                      @org.springframework.data.repository.query.Param("role") com.error404.bondhunet.entity.Role role);
 }

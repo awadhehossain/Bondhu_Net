@@ -22,6 +22,9 @@ public class AuthFlowService {
 
     public static final String PENDING_KEY = "pendingAuth";
 
+    /** How long a "set a new password" page stays open after the reset code was accepted. */
+    private static final long RESET_WINDOW_MS = 10 * 60 * 1000L;
+
     public enum Status { VERIFIED, INVALID, EXPIRED, LOCKED, NO_SESSION, CONFLICT }
 
     public record VerifyOutcome(Status status, String title, String subtitle, String redirect,
@@ -67,6 +70,20 @@ public class AuthFlowService {
         otpService.issue(pending.email(), pending.phone(), pending.purpose());
     }
 
+    /** Forgot password: a code to the phone on the account. Nobody is logged in yet. */
+    public void startPasswordReset(User user, HttpSession session) {
+        PendingAuth pending = PendingAuth.resetPassword(user.getId(), user.getEmail(), user.getPhone());
+        session.setAttribute(PENDING_KEY, pending);
+        otpService.issue(pending.email(), pending.phone(), pending.purpose());
+    }
+
+    /** Logged-in user wants a new mobile number: the code goes to the NEW number. */
+    public void startPhoneChange(User user, String newPhone, HttpSession session) {
+        PendingAuth pending = PendingAuth.changePhone(user.getId(), user.getEmail(), newPhone);
+        session.setAttribute(PENDING_KEY, pending);
+        otpService.issue(pending.email(), pending.phone(), pending.purpose());
+    }
+
     public Optional<PendingAuth> pending(HttpSession session) {
         if (session != null && session.getAttribute(PENDING_KEY) instanceof PendingAuth pending) {
             return Optional.of(pending);
@@ -98,6 +115,15 @@ public class AuthFlowService {
                 return fail(Status.LOCKED, "Too many wrong tries. Tap Resend for a new code.", null);
             default:
                 break; // VERIFIED
+        }
+
+        switch (pending.purpose()) {
+            case RESET_PASSWORD:
+                return finishPasswordReset(pending, session);
+            case CHANGE_PHONE:
+                return finishPhoneChange(pending, session);
+            default:
+                break; // REGISTER or LOGIN below
         }
 
         User user;
@@ -145,6 +171,35 @@ public class AuthFlowService {
         PendingAuth pending = found.get();
         OtpService.IssueResult result = otpService.issue(pending.email(), pending.phone(), pending.purpose());
         return new ResendOutcome(result.sent() ? ResendStatus.SENT : ResendStatus.WAIT, result.retryInSeconds());
+    }
+
+    /** Code accepted: for the next 10 minutes this session may set a new password (not logged in). */
+    private VerifyOutcome finishPasswordReset(PendingAuth pending, HttpSession session) {
+        session.removeAttribute(PENDING_KEY);
+        Optional<User> user = userService.findById(pending.userId());
+        if (user.isEmpty()) {
+            return fail(Status.NO_SESSION, "This account no longer exists.", "/register");
+        }
+        session.setAttribute(SessionKeys.RESET_USER_ID, user.get().getId());
+        session.setAttribute(SessionKeys.RESET_UNTIL, System.currentTimeMillis() + RESET_WINDOW_MS);
+        return new VerifyOutcome(Status.VERIFIED, "Code accepted", "Now choose a new password.",
+                "/reset-password", null, user.get().getTheme());
+    }
+
+    /** Code from the new number accepted: save it, if this is still the same logged-in user. */
+    private VerifyOutcome finishPhoneChange(PendingAuth pending, HttpSession session) {
+        session.removeAttribute(PENDING_KEY);
+        Object loggedIn = session.getAttribute(SessionKeys.USER_ID);
+        if (!pending.userId().equals(loggedIn)) {
+            return fail(Status.NO_SESSION, "Please log in again to change your number.", "/login");
+        }
+        if (userService.phoneTaken(pending.phone())) {
+            return fail(Status.CONFLICT, "Another account started using this number. Try a different one.",
+                    "/profile/edit");
+        }
+        User user = userService.changePhone(pending.userId(), pending.phone());
+        return new VerifyOutcome(Status.VERIFIED, "Number changed",
+                "Your codes now go to " + PhoneNumbers.mask(user.getPhone()) + ".", "/profile", null, user.getTheme());
     }
 
     // ---------- Helpers ----------

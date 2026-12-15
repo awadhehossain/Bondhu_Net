@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('People', 'panel')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="panel">
+    <div class="panel__head">
+        <div>
+            <h1>People</h1>
+            <p>Everyone on BondhuNet. Open a profile to see more.</p>
+        </div>
+        <form class="search people-search" th:action="@{/people}" method="get" role="search">
+            <label class="sr-only" for="q">Search people</label>
+            <input class="input" id="q" name="q" type="search" th:value="${q}" placeholder="Name, ID or department">
+            <label class="sr-only" for="role">Role</label>
+            <select class="select select--tiny" id="role" name="role">
+                <option value="">All roles</option>
+                <option th:each="r : ${allRoles}" th:value="${r}" th:text="${r.label}" th:selected="${r == role}">Student</option>
+            </select>
+            <button class="btn btn--ghost" type="submit">Search</button>
+        </form>
+    </div>
+
+    <p class="muted people-count" th:text="${#lists.size(people)} + (${#lists.size(people) == 1} ? ' person' : ' people')">0 people</p>
+
+    <section class="person-grid" aria-label="People">
+        <a class="person-card card" th:each="p : ${people}" th:href="@{/users/{id}(id=${p.id})}">
+            <span class="avatar avatar--large" th:text="${p.initials}">AH</span>
+            <span class="person-card__text">
+                <strong th:text="${p.fullName}">Awadhe Hossain</strong>
+                <span class="muted" th:text="${p.department} + ' · ' + ${p.batch}">CSE · 221</span>
+            </span>
+            <span class="badge" th:classappend="'badge--' + ${p.role.name()}" th:text="${p.role.label}">Student</span>
+        </a>
+    </section>
+    <div class="section card empty-row" th:if="${#lists.isEmpty(people)}">Nobody matches that search.</div>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

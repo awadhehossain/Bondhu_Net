@@ -51,8 +51,9 @@ and put the provider's URL in `bondhunet.sms.http-url`, with `{phone}` and `{mes
 the text go.
 
 > **Updating from Phase 1?** Nothing to do: on start, JPA adds the new columns (`requested_role`, `blocked`)
-> and the `audit_log` table, and `seed/SchemaUpgrade` adds `ADMIN` to the `role` column.
-> The console shows `Database upgraded: users.role now accepts ADMIN.` once. If that ever fails, see Troubleshooting.
+> (also `bio`) and the `audit_log` table, and `seed/SchemaUpgrade` adds the new values to the MySQL ENUM
+> columns (`ADMIN` in `users.role`; `RESET_PASSWORD` and `CHANGE_PHONE` in `otp_codes.purpose`).
+> The console shows `Database upgraded: …` once for each. If that ever fails, see Troubleshooting.
 
 You don't create the database or tables yourself. `createDatabaseIfNotExist=true` makes the
 `bondhunet` database, and JPA creates the tables on first start. `docs/schema.sql` is only for the report.
@@ -79,13 +80,14 @@ Private channel **#batch-chat** join code: **`404404`**
 | Task | Student | Class rep | Teacher | Admin |
 |---|:---:|:---:|:---:|:---:|
 | Read and chat in channels | ✓ | ✓ | ✓ | ✓ |
+| See everyone's profile, edit their own | ✓ | ✓ | ✓ | ✓ |
 | Join private channels with a code | ✓ | ✓ | ✓ | ✓ |
 | Post official notices | | own channels | ✓ | ✓ |
 | Create private channels | | ✓ | ✓ | ✓ |
 | Create public channels | | | ✓ | ✓ |
 | See members of their channels | | ✓ | ✓ | all |
 | Remove messages in their channels | | | ✓ | all |
-| Approve, block, change roles of users | | | | ✓ |
+| Approve, block, change roles, edit profiles of users | | | | ✓ |
 | Change or delete any channel | | | | ✓ |
 
 Everyone can remove their own messages. The rules live in one class, `service/Permissions.java`,
@@ -111,6 +113,19 @@ home-page counts all treat such an account as "not approved yet".
 Every admin action and every message removed by a moderator is saved in the `audit_log` table.
 Other roles opening `/admin` get the pixel **403** page.
 
+**Profiles and passwords:**
+- **People** (`/people`, top bar): everyone on BondhuNet, searchable by name, ID or department and filterable by role.
+  Names in messages, notices, member lists and the admin panel open the person's profile.
+- **Profile** (`/users/{id}`, or `/profile` for your own): name, role, department, batch, ID, university email,
+  "about" text, joined date and activity. The **mobile number** is shown only to the owner and admins.
+- **Edit profile** (`/profile/edit`): name, department, batch and about text. Email and ID can't be changed
+  because they prove who you are. An **Admin** can edit anyone's profile (saved in the audit log as `EDIT_PROFILE`).
+- **Change password** on the same page (current password first) and **change mobile number**: the new number gets
+  a 6-digit code first, typed on the same code tiles, so nobody can move your codes to their phone.
+- **Forgot password** (link on the login page): university email → 6-digit code by SMS to the phone on the
+  account → new password (allowed for 10 minutes after the code). Works during a shutdown, since the code is SMS.
+  After any password change the phone gets an SMS, so a change by someone else doesn't go unnoticed.
+
 **Also new in Phase 2:**
 - **Notices:** tick "Send as an official notice" in the composer, or use **/notices** (a board of all notices)
 - **New channel** (`/channels/new`) with a generated 6-digit join code, and a **Members** list for the creator
@@ -132,7 +147,9 @@ Other roles opening `/admin` get the pixel **403** page.
 5. Log in as the CR → in `batch-chat` (the CR created it) the "Send as an official notice" box appears;
    in `#cse-notice` it doesn't, and the server would refuse it anyway.
 6. As admin, block a user → that user is logged out on the next click and can't log in.
-7. Open **/admin** as a student → 403 page.
+7. Log out → **Forgot password?** → email → code from the console → new password → log in with it.
+8. Open **People** → click a classmate's profile; their mobile number isn't shown. Open your own → **Edit profile**.
+9. Open **/admin** as a student → 403 page.
 
 ---
 
@@ -224,6 +241,7 @@ On **two real laptops**: connect both to the same Wi-Fi or phone hotspot and run
 | No SMS arrives | SMS is off by default: the code is in the console (`[DEV MODE]`). With the Android gateway, check that the phone is on the same Wi-Fi, Local Server is on, the address/password match, and the SIM has SMS balance. Errors appear in the console as `SMS gateway answered HTTP …` |
 | `Unknown column 'phone'` or startup errors about `users` | Drop the `bondhunet` database once; it's recreated with the new columns |
 | `Data truncated for column 'role'` when the app starts | The `role` column doesn't know `ADMIN` yet. In phpMyAdmin → SQL run `ALTER TABLE bondhunet.users MODIFY role ENUM('STUDENT','CR','TEACHER','ADMIN') NOT NULL;` or drop the database once |
+| `Data truncated for column 'purpose'` when asking for a reset code | `otp_codes.purpose` doesn't know the new values yet. In phpMyAdmin → SQL run `ALTER TABLE bondhunet.otp_codes MODIFY purpose ENUM('REGISTER','LOGIN','RESET_PASSWORD','CHANGE_PHONE') NOT NULL;` |
 | A form shows the 403 page | The page was open from before a restart or logout, so its security token expired. Reload the page and try again |
 | `Port 8080 already in use` | Change `server.port` or stop the other app |
 | Network panel says *Unavailable* | Another program uses UDP 4446, or the network blocks multicast. The rest of the app still works |
@@ -237,9 +255,10 @@ On **two real laptops**: connect both to the same Wi-Fi or phone hotspot and run
 src/main/java/com/error404/bondhunet
 ├── config/        WebConfig, Csrf (tokens, form fields, interceptor), Auth/Admin/ViewModel interceptors, properties
 ├── controller/    Home, Auth (sign-up, login, /verify), App (dashboard), Channel (join, new, members),
-│                  Notice, Network, Admin (overview, users, channels, roles), Api (JSON)
+│                  Notice, Network, Profile (people, profile, edit), Password (forgot/reset),
+│                  Admin (overview, users, channels, roles), Api (JSON)
 ├── service/       Permissions (role tasks), Admin, User, AuthFlow (two-step), Otp, Sms, PhoneNumbers,
-│                  Channel, Message, Peer, Stats, Theme
+│                  Profile, Departments, Channel, Message, Peer, Stats, Theme
 ├── repository/    Spring Data JPA repositories
 ├── entity/        User, OtpCode, Channel, ChannelMember, Message, Peer, SyncLog, AuditLog (+ enums)
 ├── dto/           form objects with validation, JSON records
@@ -250,7 +269,8 @@ src/main/java/com/error404/bondhunet
 src/test/java      unit tests (PhoneNumbers, AuthProperties, Permissions, CSRF)
 
 src/main/resources
-├── templates/     index, register, login, verify, app, join, notices, network, channels/*, admin/*,
+├── templates/     index, register, login, verify, forgot, reset, app, join, notices, network, people,
+│                  profile, profile-edit, channels/*, admin/*,
 │                  error/403, error/404, error, fragments (layout, network panel)
 └── static/        css (tokens + one file per page), js (pixel icons, theme switch, code tiles, resend timer, dashboard), fonts
 ```

@@ -208,6 +208,8 @@ a {
 .topbar__user { display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .topbar__user form { margin: 0; }
 .topbar__admin { border-color: var(--accent); color: var(--accent); }
+.topbar__me { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; border-radius: var(--radius-pill); padding-right: 6px; }
+.topbar__me:hover .topbar__name { color: var(--accent); }
 
 .avatar {
   display: inline-grid;
