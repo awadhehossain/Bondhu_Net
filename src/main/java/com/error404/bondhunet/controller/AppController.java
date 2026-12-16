@@ -4,7 +4,6 @@ import com.error404.bondhunet.config.SessionKeys;
 import com.error404.bondhunet.dto.MessageForm;
 import com.error404.bondhunet.entity.Channel;
 import com.error404.bondhunet.entity.Message;
-import com.error404.bondhunet.entity.Role;
 import com.error404.bondhunet.entity.User;
 import com.error404.bondhunet.service.ChannelService;
 import com.error404.bondhunet.service.MessageService;
@@ -25,10 +24,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.util.UriUtils;
 
 import java.nio.charset.StandardCharsets;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 /** The dashboard: channel list, message feed and composer, role tasks, and the Network panel. */
 @Controller
@@ -38,13 +35,15 @@ public class AppController {
     private final ChannelService channelService;
     private final MessageService messageService;
     private final NetworkModel networkModel;
+    private final FeedViews feedViews;
 
     public AppController(UserService userService, ChannelService channelService, MessageService messageService,
-                         NetworkModel networkModel) {
+                         NetworkModel networkModel, FeedViews feedViews) {
         this.userService = userService;
         this.channelService = channelService;
         this.messageService = messageService;
         this.networkModel = networkModel;
+        this.feedViews = feedViews;
     }
 
     @GetMapping("/app")
@@ -84,7 +83,10 @@ public class AppController {
         model.addAttribute("counts", channelService.messageCounts(channels));
         model.addAttribute("selected", selected);
         model.addAttribute("messages", messages);
-        model.addAttribute("deletable", deletableIds(me, messages, creatorId));
+        FeedViews.Extras extras = feedViews.extras(me, messages, creatorId);
+        model.addAttribute("deletable", extras.deletable());
+        model.addAttribute("viaById", extras.via());
+        model.addAttribute("lastMessageId", messages.stream().mapToLong(Message::getId).max().orElse(0));
         model.addAttribute("myTasks", Permissions.tasksFor(me.getRole()));
         model.addAttribute("canCreateChannel", Permissions.canCreateChannel(me.getRole()));
         model.addAttribute("canPostNoticeHere", selected != null
@@ -145,18 +147,6 @@ public class AppController {
             redirect.addFlashAttribute("error", e.getMessage());
             return "redirect:/app";
         }
-    }
-
-    /** Ids of messages this user may remove, so the page shows the remove button only on those. */
-    private static Set<Long> deletableIds(User me, List<Message> messages, Long channelCreatorId) {
-        Set<Long> ids = new HashSet<>();
-        for (Message m : messages) {
-            Role authorRole = m.getAuthor() == null ? null : m.getAuthor().getRole();
-            if (Permissions.canDeleteMessage(me.getRole(), me.getId(), m.getAuthorId(), authorRole, channelCreatorId)) {
-                ids.add(m.getId());
-            }
-        }
-        return ids;
     }
 
     private static String backTo(String channelName) {

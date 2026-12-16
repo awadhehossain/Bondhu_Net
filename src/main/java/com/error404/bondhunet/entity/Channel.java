@@ -10,11 +10,19 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.time.LocalDateTime;
 
+/**
+ * A channel. Its name is the same on every laptop, so sync matches channels by name.
+ * Every change (create, private/public, new code, delete) gets a new Lamport time and this
+ * laptop's node ID; when two laptops disagree, the newer version wins ("last writer wins").
+ * A deleted channel stays as a hidden row so the deletion can travel too.
+ */
 @Entity
 @Table(name = "channels")
+@SQLRestriction("deleted = 0")
 public class Channel {
 
     @Id
@@ -43,6 +51,22 @@ public class Channel {
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
+
+    // ---------- Version for sync ----------
+    @Column(nullable = false)
+    private boolean deleted;
+
+    /** Laptop that made the latest change. */
+    @Column(name = "origin_node_id", columnDefinition = "CHAR(36)")
+    private String originNodeId;
+
+    /** Lamport time of the latest change. */
+    @Column(name = "lamport_clock", nullable = false)
+    private long lamportClock;
+
+    /** Messages at or before this Lamport time were removed with the channel. */
+    @Column(name = "cleared_lamport", nullable = false)
+    private long clearedLamport;
 
     @PrePersist
     void onCreate() {
@@ -76,4 +100,19 @@ public class Channel {
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public boolean isDeleted() { return deleted; }
+    public void setDeleted(boolean deleted) { this.deleted = deleted; }
+
+    public String getOriginNodeId() { return originNodeId; }
+    public long getLamportClock() { return lamportClock; }
+
+    /** Records a change made on this laptop at this Lamport time. */
+    public void stamp(String nodeId, long lamport) {
+        this.originNodeId = nodeId;
+        this.lamportClock = lamport;
+    }
+
+    public long getClearedLamport() { return clearedLamport; }
+    public void setClearedLamport(long clearedLamport) { this.clearedLamport = clearedLamport; }
 }

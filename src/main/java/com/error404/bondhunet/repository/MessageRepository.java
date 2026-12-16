@@ -36,7 +36,13 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     @Query("select distinct u from Message m join m.author u where m.channel.id = :channelId")
     List<com.error404.bondhunet.entity.User> findPostersInChannel(@Param("channelId") Long channelId);
 
-    @Query("select coalesce(max(m.lamportClock), 0) from Message m")
+    /** Highest Lamport time stored anywhere (messages, removals, channels), including hidden tombstones. */
+    @Query(value = """
+            SELECT GREATEST(
+                COALESCE((SELECT MAX(lamport_clock) FROM messages), 0),
+                COALESCE((SELECT MAX(deleted_lamport) FROM messages), 0),
+                COALESCE((SELECT MAX(lamport_clock) FROM channels), 0))
+            """, nativeQuery = true)
     long findMaxLamportClock();
 
     /** Notices in the given channels, newest first, with the channel loaded for its name. */
@@ -54,10 +60,26 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
 
     /** Keeps a removed user's old messages (author name is copied) but drops the link to the account. */
     @Modifying
-    @Query("update Message m set m.author = null where m.author.id = :userId")
+    @Query(value = "UPDATE messages SET author_id = NULL WHERE author_id = :userId", nativeQuery = true)
     int detachAuthor(@Param("userId") Long userId);
 
+    /**
+     * Removes every message of a deleted channel as tombstones (same Lamport time as the channel deletion),
+     * so other laptops remove them too.
+     */
     @Modifying
-    @Query("delete from Message m where m.channel.id = :channelId")
-    int deleteAllInChannel(@Param("channelId") Long channelId);
+    @Query(value = """
+            UPDATE messages SET deleted = 1, content = '', deleted_at = NOW(), deleted_by_name = :byName,
+                   deleted_origin_node_id = :origin, deleted_lamport = :lamport
+            WHERE channel_id = :channelId AND deleted = 0 AND lamport_clock <= :lamport
+            """, nativeQuery = true)
+    int tombstoneChannel(@Param("channelId") Long channelId, @Param("lamport") long lamport,
+                         @Param("origin") String origin, @Param("byName") String byName);
+
+    /** Messages of a channel removed in the last few minutes, so open pages can take them away. */
+    @Query(value = """
+            SELECT id FROM messages
+            WHERE channel_id = :channelId AND deleted = 1 AND deleted_at > :since
+            """, nativeQuery = true)
+    List<Long> removedSince(@Param("channelId") Long channelId, @Param("since") java.time.LocalDateTime since);
 }

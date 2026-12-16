@@ -2,6 +2,7 @@ package com.error404.bondhunet.seed;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.error404.bondhunet.network.NodeIdentity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -19,15 +20,41 @@ public class SchemaUpgrade {
     private static final Logger log = LoggerFactory.getLogger(SchemaUpgrade.class);
 
     private final JdbcTemplate jdbc;
+    private final NodeIdentity self;
 
-    public SchemaUpgrade(JdbcTemplate jdbc) {
+    public SchemaUpgrade(JdbcTemplate jdbc, NodeIdentity self) {
         this.jdbc = jdbc;
+        this.self = self;
     }
 
     public void run() {
         widenEnum("users", "role", "'STUDENT','CR','TEACHER','ADMIN'");
         widenEnum("otp_codes", "purpose", "'REGISTER','LOGIN','RESET_PASSWORD','CHANGE_PHONE'");
         batchesFromIds();
+        phase3Backfill();
+    }
+
+    /**
+     * Phase 3 (sync): older messages get the author's batch and role copied in, and channels made
+     * before sync existed get a version (this laptop, Lamport time 1) so they can travel too.
+     */
+    private void phase3Backfill() {
+        try {
+            int messages = jdbc.update("""
+                    UPDATE messages m JOIN users u ON u.id = m.author_id
+                    SET m.author_batch = u.batch, m.author_role = u.role
+                    WHERE m.author_role IS NULL
+                    """);
+            int channels = jdbc.update(
+                    "UPDATE channels SET origin_node_id = ?, lamport_clock = 1 WHERE origin_node_id IS NULL",
+                    self.getNodeId());
+            if (messages + channels > 0) {
+                log.info("Database upgraded for sync: {} message(s) got author details, {} channel(s) got a version.",
+                        messages, channels);
+            }
+        } catch (RuntimeException e) {
+            log.warn("Couldn't prepare older rows for sync ({}).", e.getMessage());
+        }
     }
 
     /** The batch is digits 4 to 6 of the student ID; older rows had it typed by hand. Staff IDs get none. */

@@ -44,6 +44,11 @@ CREATE TABLE channels (
   join_code CHAR(6),
   created_by BIGINT,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  -- Phase 3 sync: the name is the same on every laptop; the newest version wins (last writer wins)
+  deleted BOOLEAN NOT NULL DEFAULT FALSE,      -- hidden tombstone, so the deletion travels too
+  origin_node_id CHAR(36),                     -- laptop that made the latest change
+  lamport_clock BIGINT NOT NULL DEFAULT 0,     -- Lamport time of the latest change
+  cleared_lamport BIGINT NOT NULL DEFAULT 0,   -- messages up to this time were removed with the channel
   FOREIGN KEY (created_by) REFERENCES users(id)
 );
 
@@ -62,6 +67,8 @@ CREATE TABLE messages (
   channel_id BIGINT NOT NULL,
   author_id BIGINT,                           -- NULL when the author is on another laptop
   author_name VARCHAR(100) NOT NULL,
+  author_batch VARCHAR(10),                   -- copied, so synced messages still show batch
+  author_role VARCHAR(10),                    -- and role (an admin's message can only be removed by an admin)
   origin_node_id CHAR(36) NOT NULL,
   type ENUM('CHAT','NOTICE') NOT NULL DEFAULT 'CHAT',
   content TEXT NOT NULL,
@@ -70,6 +77,12 @@ CREATE TABLE messages (
   verified BOOLEAN NOT NULL DEFAULT FALSE,
   created_at DATETIME NOT NULL,
   received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  -- Phase 3: a removed message stays as a hidden tombstone so the removal travels to every laptop
+  deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  deleted_at DATETIME,
+  deleted_by_name VARCHAR(100),
+  deleted_origin_node_id CHAR(36),            -- laptop where it was removed
+  deleted_lamport BIGINT,                     -- Lamport time of the removal
   FOREIGN KEY (channel_id) REFERENCES channels(id),
   FOREIGN KEY (author_id) REFERENCES users(id)
 );

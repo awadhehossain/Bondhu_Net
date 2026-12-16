@@ -76,21 +76,25 @@
             Account created and saved to MySQL. Welcome, <strong th:text="${currentUser.fullName}">Name</strong>!
         </div>
 
-        <ol class="messages" id="messages">
-            <li th:each="m : ${messages}" class="msg"
+        <!-- data-channel + data-last-id: app.js asks /api/messages for newer ones every 3 s (live feed) -->
+        <ol class="messages" id="messages"
+            th:attr="data-channel=(${selected != null} ? ${selected.name} : ''), data-last-id=${lastMessageId}">
+            <li th:each="m : ${messages}" class="msg" th:attr="data-id=${m.id}, data-lamport=${m.lamportClock}"
                 th:classappend="${(m.authorId != null and m.authorId == currentUser.id) ? 'msg--mine' : ''} + ' ' + ${m.type.name() == 'NOTICE' ? 'msg--notice' : ''}">
                 <span class="avatar msg__avatar" th:text="${#strings.substring(m.authorName, 0, 1)}">D</span>
                 <div class="msg__body">
                     <div class="msg__meta">
                         <a class="msg__author" th:if="${m.authorId != null}" th:href="@{/users/{id}(id=${m.authorId})}" th:text="${m.authorName}">Demo Teacher</a>
                         <strong th:if="${m.authorId == null}" th:text="${m.authorName}">Removed user</strong>
-                        <span class="msg__batch tabular" th:if="${m.author != null and m.author.batch != null}"
-                              th:text="'Batch ' + ${m.author.batch}" title="From digits 4 to 6 of the student ID">Batch 221</span>
-                        <span class="msg__batch msg__batch--staff" th:if="${m.author != null and m.author.batch == null}"
-                              th:text="${m.author.role.label}">Teacher</span>
+                        <span class="msg__batch tabular" th:if="${m.authorBatch != null}"
+                              th:text="'Batch ' + ${m.authorBatch}" title="From digits 4 to 6 of the student ID">Batch 221</span>
+                        <span class="msg__batch msg__batch--staff" th:if="${m.authorBatch == null and m.authorRole != null}"
+                              th:text="${m.authorRole.label}">Teacher</span>
                         <time class="muted tabular" th:datetime="${m.createdAt}" th:text="${#temporals.format(m.createdAt, 'd MMM, HH:mm')}">14 Dec, 10:00</time>
                         <span class="lamport tabular" th:text="'L' + ${m.lamportClock}" title="Lamport clock">L1</span>
                         <span class="notice-badge" th:if="${m.type.name() == 'NOTICE'}">Notice</span>
+                        <span class="msg__via" th:if="${viaById[m.id] != null}" th:text="'via ' + ${viaById[m.id]}"
+                              title="Arrived by sync from this laptop">via Rafi-Laptop</span>
                         <form class="msg__delete" th:if="${deletable.contains(m.id)}"
                               th:action="@{/messages/{id}/delete(id=${m.id})}" method="post">
                             <button type="submit" th:title="${m.authorId == currentUser.id} ? 'Remove my message' : 'Remove this message'">Remove</button>
@@ -124,7 +128,7 @@
 
     <!-- ===== Right: Network panel ===== -->
     <aside class="network card" aria-label="Network" data-network-panel
-           th:attr="data-interval=${beaconIntervalMs}, data-running=${discoveryRunning}">
+           th:attr="data-interval=(${syncRunning} ? ${syncIntervalMs} : ${beaconIntervalMs}), data-running=${discoveryRunning}, data-sync=${syncRunning}">
         <th:block th:replace="~{fragments/network :: panel}"></th:block>
     </aside>
 </main>

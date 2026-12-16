@@ -48,6 +48,24 @@ public class PeerService {
         return peerRepository.findAllByOrderByStatusAscNodeNameAsc();
     }
 
+    /** Online laptops to sync with (gossip picks from these). */
+    @Transactional(readOnly = true)
+    public List<Peer> online() {
+        return peerRepository.findAll().stream()
+                .filter(p -> p.getStatus() == com.error404.bondhunet.entity.PeerStatus.ONLINE)
+                .toList();
+    }
+
+    /** Node ID -> laptop name, to show where a synced message came from. */
+    @Transactional(readOnly = true)
+    public java.util.Map<String, String> namesById() {
+        java.util.Map<String, String> names = new java.util.HashMap<>();
+        for (Peer p : peerRepository.findAll()) {
+            names.put(p.getNodeId(), p.getNodeName());
+        }
+        return names;
+    }
+
     @Transactional(readOnly = true)
     public long onlineCount() {
         return peerRepository.countByStatus(PeerStatus.ONLINE);

@@ -2,7 +2,8 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
 <!--
-  Live Network panel: this laptop, the countdown to the next UDP HELLO beacon and the peers.
+  Live Network panel: this laptop, the countdown to the next gossip sync (or HELLO beacon when sync
+  is off), the peers and when we last synced with each.
   Put it inside an element with data-network-panel; app.js polls GET /api/peers every 3 s.
   Used on the dashboard (right column) and on /network.
 -->
@@ -25,7 +26,7 @@
             <circle class="ring-track" cx="10" cy="10" r="8"></circle>
             <circle class="ring-value" cx="10" cy="10" r="8" stroke-dasharray="50.27" stroke-dashoffset="0"></circle>
         </svg>
-        <span data-ring-label th:text="${discoveryRunning} ? 'Next HELLO beacon in 0:03' : 'Discovery is off'">Next HELLO beacon in 0:03</span>
+        <span data-ring-label th:text="${syncRunning} ? 'Next sync in 0:05' : (${discoveryRunning} ? 'Next HELLO beacon in 0:03' : 'Discovery is off')">Next sync in 0:05</span>
     </div>
     <p class="muted network__status" data-discovery-status th:text="${discoveryStatus}">Listening on 230.1.1.1:4446</p>
 
@@ -35,14 +36,14 @@
             <span class="dot" th:classappend="${p.status.name() == 'ONLINE'} ? 'dot--online' : 'dot--offline'"></span>
             <div>
                 <strong th:text="${p.nodeName}">Node-B</strong>
-                <span class="muted tabular" th:text="${p.ipAddress} + ':' + ${p.tcpPort}">192.168.0.12:9001</span>
+                <span class="muted tabular" th:text="${p.ipAddress} + ':' + ${p.tcpPort} + (${syncText[p.nodeId] != null} ? ' · synced ' + ${syncText[p.nodeId]} : '')">192.168.0.12:9001</span>
             </div>
         </li>
     </ul>
     <p class="muted peers__empty" data-peers-empty th:classappend="${#lists.isEmpty(peers)} ? '' : 'is-hidden'">
         No other laptops yet. Run BondhuNet on another laptop on the same Wi-Fi and it appears here within 3 seconds.
     </p>
-    <p class="network__phase muted">Message sync between laptops arrives in Phase 3.</p>
+    <p class="network__phase muted" data-sync-status th:text="${syncStatus}">Listening on TCP 9000, gossip every 5 s</p>
 </th:block>
 </body>
 </html>

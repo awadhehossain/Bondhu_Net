@@ -1,9 +1,11 @@
 package com.error404.bondhunet.service;
 
+import com.error404.bondhunet.concurrency.LamportClock;
 import com.error404.bondhunet.dto.ChannelForm;
 import com.error404.bondhunet.entity.Channel;
 import com.error404.bondhunet.entity.ChannelMember;
 import com.error404.bondhunet.entity.User;
+import com.error404.bondhunet.network.NodeIdentity;
 import com.error404.bondhunet.repository.ChannelMemberRepository;
 import com.error404.bondhunet.repository.ChannelRepository;
 import com.error404.bondhunet.repository.MessageRepository;
@@ -31,15 +33,28 @@ public class ChannelService {
     private final ChannelMemberRepository memberRepository;
     private final MessageRepository messageRepository;
     private final UserRepository userRepository;
+    private final LamportClock lamportClock;
+    private final NodeIdentity nodeIdentity;
 
     public ChannelService(ChannelRepository channelRepository,
                           ChannelMemberRepository memberRepository,
                           MessageRepository messageRepository,
-                          UserRepository userRepository) {
+                          UserRepository userRepository,
+                          LamportClock lamportClock,
+                          NodeIdentity nodeIdentity) {
         this.channelRepository = channelRepository;
         this.memberRepository = memberRepository;
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
+        this.lamportClock = lamportClock;
+        this.nodeIdentity = nodeIdentity;
+    }
+
+    /** Every change to a channel made on this laptop gets a new Lamport time, so it can travel by sync. */
+    public long stamp(Channel channel) {
+        long lamport = lamportClock.tick();
+        channel.stamp(nodeIdentity.getNodeId(), lamport);
+        return lamport;
     }
 
     /**
@@ -145,14 +160,34 @@ public class ChannelService {
         return channel;
     }
 
+    /**
+     * Creates a channel. If a deleted channel had this name, its row is brought back (its old
+     * messages stay removed), because names are the same on every laptop.
+     */
     @Transactional
     public Channel create(String name, String description, boolean isPrivate, String joinCode, User createdBy) {
+        Channel channel = channelRepository.findAnyByName(name).orElseGet(Channel::new);
+        channel.setName(name);
+        channel.setDescription(description);
+        channel.setPrivateChannel(isPrivate);
+        channel.setJoinCode(isPrivate ? joinCode : null);
+        channel.setCreatedBy(createdBy);
+        channel.setDeleted(false);
+        stamp(channel);
+        return channelRepository.save(channel);
+    }
+
+    /** Demo channels: the same version on every laptop, so sync sees nothing to change. */
+    @Transactional
+    public Channel seed(String name, String description, boolean isPrivate, String joinCode, User createdBy) {
         Channel channel = new Channel();
         channel.setName(name);
         channel.setDescription(description);
         channel.setPrivateChannel(isPrivate);
         channel.setJoinCode(isPrivate ? joinCode : null);
         channel.setCreatedBy(createdBy);
+        channel.stamp(com.error404.bondhunet.sync.SyncIds.SEED_ORIGIN, 1);
+        lamportClock.observe(1);
         return channelRepository.save(channel);
     }
 

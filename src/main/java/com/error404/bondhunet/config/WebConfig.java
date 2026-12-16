@@ -29,7 +29,7 @@ public class WebConfig implements WebMvcConfigurer {
         // 1. Logged in and not blocked
         registry.addInterceptor(authInterceptor)
                 .addPathPatterns("/app/**", "/app", "/channels/**", "/notices/**", "/notices",
-                        "/messages/**", "/network", "/admin", "/admin/**",
+                        "/messages/**", "/network", "/network/**", "/admin", "/admin/**",
                         "/people", "/profile", "/profile/**", "/users/**",
                         "/api/messages/**", "/api/messages", "/api/peers", "/api/channels/**");
 

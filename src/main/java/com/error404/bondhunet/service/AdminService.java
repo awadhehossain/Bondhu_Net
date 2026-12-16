@@ -169,13 +169,20 @@ public class AdminService {
         return channelRepository.findAllWithCreator();
     }
 
-    /** Deletes a channel with all its messages and members. */
+    /**
+     * Deletes a channel with its messages and members. The channel and its messages stay as hidden
+     * tombstones with one Lamport time, so the other laptops delete them too.
+     */
     @Transactional
     public String deleteChannel(User admin, Long channelId) {
         Channel channel = findChannel(channelId);
-        int messages = messageRepository.deleteAllInChannel(channelId);
+        long lamport = channelService.stamp(channel);
+        int messages = messageRepository.tombstoneChannel(channelId, lamport, channel.getOriginNodeId(),
+                admin.getFullName());
         memberRepository.deleteAllInChannel(channelId);
-        channelRepository.delete(channel);
+        channel.setDeleted(true);
+        channel.setClearedLamport(lamport);
+        channel.setJoinCode(null);
         log(admin, "DELETE_CHANNEL", channel.getName() + " (" + messages + " messages)");
         return "Channel " + channel.getName() + " and its " + messages + " messages were deleted.";
     }
@@ -191,6 +198,7 @@ public class AdminService {
             return channel.getName() + " is already " + (makePrivate ? "private." : "public.");
         }
         channel.setPrivateChannel(makePrivate);
+        channelService.stamp(channel);
         if (makePrivate) {
             channel.setJoinCode(channelService.newJoinCode());
             channelService.addMember(admin.getId(), channelId);
@@ -214,6 +222,7 @@ public class AdminService {
             throw new NotAllowedException(channel.getName() + " is public, so it has no join code.");
         }
         channel.setJoinCode(channelService.newJoinCode());
+        channelService.stamp(channel);
         log(admin, "RESET_JOIN_CODE", channel.getName());
         return "New join code for " + channel.getName() + ": " + channel.getJoinCode() + ".";
     }

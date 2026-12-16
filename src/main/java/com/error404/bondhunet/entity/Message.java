@@ -12,11 +12,18 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.time.LocalDateTime;
 
+/**
+ * A chat message or notice. Removed messages stay as a "tombstone" (deleted = true, content emptied),
+ * so the removal can travel to other laptops; without it, sync would bring the message back.
+ * {@code @SQLRestriction} hides tombstones from every normal JPA query; the sync code reads them with SQL.
+ */
 @Entity
 @Table(name = "messages")
+@SQLRestriction("deleted = 0")
 public class Message {
 
     @Id
@@ -43,6 +50,14 @@ public class Message {
     @Column(name = "author_name", nullable = false, length = 100)
     private String authorName;
 
+    /** Copied when the message is written, so messages from other laptops still show batch and role. */
+    @Column(name = "author_batch", length = 10)
+    private String authorBatch;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "author_role", columnDefinition = "VARCHAR(10)")
+    private Role authorRole;
+
     @Column(name = "origin_node_id", nullable = false, columnDefinition = "CHAR(36)")
     private String originNodeId;
 
@@ -67,6 +82,22 @@ public class Message {
 
     @Column(name = "received_at", nullable = false)
     private LocalDateTime receivedAt;
+
+    // ---------- Tombstone: who removed it, on which laptop, at which Lamport time ----------
+    @Column(nullable = false)
+    private boolean deleted;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
+
+    @Column(name = "deleted_by_name", length = 100)
+    private String deletedByName;
+
+    @Column(name = "deleted_origin_node_id", columnDefinition = "CHAR(36)")
+    private String deletedOriginNodeId;
+
+    @Column(name = "deleted_lamport")
+    private Long deletedLamport;
 
     @PrePersist
     void onCreate() {
@@ -122,4 +153,27 @@ public class Message {
 
     public LocalDateTime getReceivedAt() { return receivedAt; }
     public void setReceivedAt(LocalDateTime receivedAt) { this.receivedAt = receivedAt; }
+
+    public String getAuthorBatch() { return authorBatch; }
+    public void setAuthorBatch(String authorBatch) { this.authorBatch = authorBatch; }
+
+    public Role getAuthorRole() { return authorRole; }
+    public void setAuthorRole(Role authorRole) { this.authorRole = authorRole; }
+
+    public boolean isDeleted() { return deleted; }
+
+    /** Turns this message into a tombstone. */
+    public void markDeleted(String byName, String originNodeId, long lamport) {
+        this.deleted = true;
+        this.content = "";
+        this.deletedAt = LocalDateTime.now();
+        this.deletedByName = byName;
+        this.deletedOriginNodeId = originNodeId;
+        this.deletedLamport = lamport;
+    }
+
+    public LocalDateTime getDeletedAt() { return deletedAt; }
+    public String getDeletedByName() { return deletedByName; }
+    public String getDeletedOriginNodeId() { return deletedOriginNodeId; }
+    public Long getDeletedLamport() { return deletedLamport; }
 }

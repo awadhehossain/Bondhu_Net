@@ -9,7 +9,8 @@ public record NetworkProperties(
         @DefaultValue Node node,
         @DefaultValue Udp udp,
         @DefaultValue Tcp tcp,
-        @DefaultValue Discovery discovery) {
+        @DefaultValue Discovery discovery,
+        @DefaultValue Sync sync) {
 
     public record Node(@DefaultValue("") String name) {
     }
@@ -20,6 +21,15 @@ public record NetworkProperties(
     }
 
     public record Tcp(@DefaultValue("9000") int port) {
+    }
+
+    /** TCP gossip sync (Phase 3). */
+    public record Sync(@DefaultValue("true") boolean enabled,
+                       @DefaultValue("5000") long gossipIntervalMs,
+                       @DefaultValue("2") int peersPerRound,
+                       @DefaultValue("4") int workers,
+                       @DefaultValue("3000") int connectTimeoutMs,
+                       @DefaultValue("10000") int readTimeoutMs) {
     }
 
     public record Discovery(@DefaultValue("true") boolean enabled,

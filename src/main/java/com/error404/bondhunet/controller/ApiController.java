@@ -4,7 +4,9 @@ import com.error404.bondhunet.config.SessionKeys;
 import com.error404.bondhunet.dto.ApiDtos.CodeRequest;
 import com.error404.bondhunet.dto.ApiDtos.CodeResponse;
 import com.error404.bondhunet.dto.ApiDtos.DiscoveryView;
+import com.error404.bondhunet.dto.ApiDtos.FeedResponse;
 import com.error404.bondhunet.dto.ApiDtos.MessageView;
+import com.error404.bondhunet.dto.ApiDtos.SyncView;
 import com.error404.bondhunet.dto.ApiDtos.NetworkResponse;
 import com.error404.bondhunet.dto.ApiDtos.NodeView;
 import com.error404.bondhunet.dto.ApiDtos.PeerView;
@@ -13,6 +15,9 @@ import com.error404.bondhunet.dto.ApiDtos.StatsResponse;
 import com.error404.bondhunet.dto.ApiDtos.ThemeRequest;
 import com.error404.bondhunet.dto.ApiDtos.ThemeResponse;
 import com.error404.bondhunet.entity.Channel;
+import com.error404.bondhunet.entity.Message;
+import com.error404.bondhunet.entity.User;
+import com.error404.bondhunet.sync.SyncService;
 import com.error404.bondhunet.entity.Theme;
 import com.error404.bondhunet.network.DiscoveryService;
 import com.error404.bondhunet.network.NodeIdentity;
@@ -40,7 +45,9 @@ import org.springframework.web.bind.annotation.SessionAttribute;
 import org.springframework.web.util.UriUtils;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** JSON endpoints used by the small JavaScript files for live parts of the UI. */
@@ -57,10 +64,13 @@ public class ApiController {
     private final NodeIdentity nodeIdentity;
     private final DiscoveryService discoveryService;
     private final AuthFlowService authFlow;
+    private final FeedViews feedViews;
+    private final SyncService syncService;
 
     public ApiController(StatsService statsService, ThemeService themeService, UserService userService,
                          ChannelService channelService, MessageService messageService, PeerService peerService,
-                         NodeIdentity nodeIdentity, DiscoveryService discoveryService, AuthFlowService authFlow) {
+                         NodeIdentity nodeIdentity, DiscoveryService discoveryService, AuthFlowService authFlow,
+                         FeedViews feedViews, SyncService syncService) {
         this.statsService = statsService;
         this.themeService = themeService;
         this.userService = userService;
@@ -70,6 +80,8 @@ public class ApiController {
         this.nodeIdentity = nodeIdentity;
         this.discoveryService = discoveryService;
         this.authFlow = authFlow;
+        this.feedViews = feedViews;
+        this.syncService = syncService;
     }
 
     @GetMapping("/stats")
@@ -129,17 +141,30 @@ public class ApiController {
         };
     }
 
+    /**
+     * Live feed, polled by app.js every 3 s: messages after the last one the page has (written here or
+     * arrived by sync), and messages removed in the last 10 minutes so open pages take them away.
+     */
     @GetMapping("/messages")
-    public ResponseEntity<List<MessageView>> messages(@SessionAttribute(SessionKeys.USER_ID) Long userId,
-                                                      @RequestParam String channel,
-                                                      @RequestParam(required = false) Long after) {
+    public ResponseEntity<FeedResponse> messages(@SessionAttribute(SessionKeys.USER_ID) Long userId,
+                                                 @RequestParam String channel,
+                                                 @RequestParam(required = false) Long after) {
         Optional<Channel> found = channelService.findByName(channel);
-        if (found.isEmpty() || !channelService.canAccess(userId, found.get())) {
+        Optional<User> me = userService.findById(userId);
+        if (found.isEmpty() || me.isEmpty() || !channelService.canAccess(userId, found.get())) {
             return ResponseEntity.notFound().build();
         }
-        List<MessageView> views = messageService.feedAfter(found.get().getId(), after)
-                .stream().map(MessageView::of).toList();
-        return ResponseEntity.ok(views);
+        List<Message> fresh = messageService.feedAfter(found.get().getId(), after);
+        FeedViews.Extras extras = feedViews.extras(me.get(), fresh, found.get().getCreatedById());
+        List<MessageView> views = fresh.stream().map(m -> feedViews.view(m, me.get(), extras)).toList();
+        List<Long> removed = messageService.removedSince(found.get().getId(), LocalDateTime.now().minusMinutes(10));
+        return ResponseEntity.ok(new FeedResponse(views, removed));
+    }
+
+    /** "Sync now" on the Network page: one gossip round right away. */
+    @PostMapping("/sync/now")
+    public Map<String, Integer> syncNow() {
+        return Map.of("started", syncService.syncNow());
     }
 
     @GetMapping("/peers")
@@ -147,8 +172,12 @@ public class ApiController {
         NodeView node = new NodeView(nodeIdentity.getNodeId(), nodeIdentity.getNodeName(), nodeIdentity.getTcpPort());
         DiscoveryView discovery = new DiscoveryView(discoveryService.isRunning(), discoveryService.getStatus(),
                 discoveryService.getBeaconIntervalMs(), discoveryService.getNextBeaconInMs());
-        List<PeerView> peers = peerService.all().stream().map(PeerView::of).toList();
-        return new NetworkResponse(node, discovery, peers);
+        SyncView sync = new SyncView(syncService.isRunning(), syncService.getStatus(), syncService.getGossipIntervalMs(),
+                syncService.getNextSyncInMs(), syncService.getTotalSent(), syncService.getTotalReceived(),
+                syncService.getQueued());
+        List<PeerView> peers = peerService.all().stream()
+                .map(p -> PeerView.of(p, syncService.lastSync(p.getNodeId()).orElse(null))).toList();
+        return new NetworkResponse(node, discovery, sync, peers);
     }
 
     private static String redirectFor(Channel channel) {

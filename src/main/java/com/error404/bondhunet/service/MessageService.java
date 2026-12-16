@@ -86,7 +86,8 @@ public class MessageService {
         Message message = messageRepository.findWithChannel(messageId)
                 .orElseThrow(() -> new NotAllowedException("That message was already removed."));
         Channel channel = message.getChannel();
-        Role authorRole = message.getAuthor() == null ? null : message.getAuthor().getRole();
+        Role authorRole = message.getAuthorRole() != null ? message.getAuthorRole()
+                : message.getAuthor() == null ? null : message.getAuthor().getRole();
         if (!Permissions.canDeleteMessage(actor.getRole(), actor.getId(), message.getAuthorId(), authorRole,
                 channel.getCreatedById())) {
             throw new NotAllowedException(authorRole == Role.ADMIN
@@ -97,7 +98,9 @@ public class MessageService {
             auditLogRepository.save(new AuditLog(actor, "DELETE_MESSAGE",
                     "#" + channel.getName() + ": message by " + message.getAuthorName()));
         }
-        messageRepository.delete(message);
+        // A tombstone, not a real delete: sync carries the removal to the other laptops
+        message.markDeleted(actor.getFullName(), nodeIdentity.getNodeId(), lamportClock.tick());
+        messageRepository.save(message);
         return channel.getName();
     }
 
@@ -106,17 +109,45 @@ public class MessageService {
         return messageRepository.count();
     }
 
+    /**
+     * Demo data: a fixed ID and Lamport time, the same on every laptop, so after sync
+     * each demo message appears once instead of once per laptop.
+     */
+    @Transactional
+    public Message seed(User author, Channel channel, MessageType type, String content, int number) {
+        Message message = build(author, channel, type, content);
+        message.setMessageUuid(UUID.nameUUIDFromBytes(("bondhunet-seed-" + number)
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString());
+        message.setOriginNodeId(com.error404.bondhunet.sync.SyncIds.SEED_ORIGIN);
+        message.setLamportClock(number);
+        lamportClock.observe(number);
+        return messageRepository.save(message);
+    }
+
+    /** Messages of a channel removed recently (for the live feed). */
+    @Transactional(readOnly = true)
+    public List<Long> removedSince(Long channelId, java.time.LocalDateTime since) {
+        return messageRepository.removedSince(channelId, since);
+    }
+
     private Message save(User author, Channel channel, MessageType type, String content) {
-        Message message = new Message();
+        Message message = build(author, channel, type, content);
         message.setMessageUuid(UUID.randomUUID().toString());
+        message.setOriginNodeId(nodeIdentity.getNodeId());
+        message.setLamportClock(lamportClock.tick());
+        return messageRepository.save(message);
+    }
+
+    private static Message build(User author, Channel channel, MessageType type, String content) {
+        Message message = new Message();
         message.setChannel(channel);
         message.setAuthor(author);
         message.setAuthorName(author.getFullName());
-        message.setOriginNodeId(nodeIdentity.getNodeId());
+        message.setAuthorBatch(author.getBatch());
+        message.setAuthorRole(author.getRole());
         message.setType(type);
         message.setContent(content.trim());
-        message.setLamportClock(lamportClock.tick());
         message.setVerified(false);
-        return messageRepository.save(message);
+        return message;
     }
 }

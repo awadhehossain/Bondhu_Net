@@ -339,3 +339,23 @@
   font-weight: 600;
 }
 .msg__batch--staff { background: var(--success-soft); color: var(--success); }
+
+/* ---------- Phase 3: live feed and sync ---------- */
+.msg__via {
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--tile);
+  border: 1px dashed var(--border);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.msg--arriving { animation: msg-in 420ms var(--ease) both; }
+.msg--arriving .msg__text { box-shadow: 0 0 0 2px var(--accent-soft); transition: box-shadow 2s var(--ease); }
+.msg--leaving { opacity: 0; transform: translateX(-12px); transition: opacity 300ms var(--ease), transform 300ms var(--ease); }
+@keyframes msg-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .msg--arriving, .msg--leaving { animation: none; transition: none; }
+}

@@ -11,7 +11,7 @@ import jakarta.persistence.Table;
 
 import java.time.LocalDateTime;
 
-/** One TCP sync session with a peer. Filled from Phase 3 onward. */
+/** One TCP sync session with a peer in one direction, written when something was exchanged. */
 @Entity
 @Table(name = "sync_log")
 public class SyncLog {
@@ -35,6 +35,20 @@ public class SyncLog {
 
     @Column(name = "finished_at")
     private LocalDateTime finishedAt;
+
+    protected SyncLog() {
+        // for JPA
+    }
+
+    /** {@code messageCount} counts every item exchanged (messages, removals and channel changes). */
+    public SyncLog(String peerNodeId, SyncDirection direction, int messageCount,
+                   LocalDateTime startedAt, LocalDateTime finishedAt) {
+        this.peerNodeId = peerNodeId;
+        this.direction = direction;
+        this.messageCount = messageCount;
+        this.startedAt = startedAt;
+        this.finishedAt = finishedAt;
+    }
 
     public Long getId() { return id; }
 

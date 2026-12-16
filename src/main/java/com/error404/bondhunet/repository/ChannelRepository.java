@@ -21,8 +21,12 @@ public interface ChannelRepository extends JpaRepository<Channel, Long> {
     List<Channel> findByCreatedByIdOrderByNameAsc(Long userId);
 
     @org.springframework.data.jpa.repository.Modifying
-    @Query("update Channel c set c.createdBy = null where c.createdBy.id = :userId")
+    @Query(value = "UPDATE channels SET created_by = NULL WHERE created_by = :userId", nativeQuery = true)
     int detachCreator(@org.springframework.data.repository.query.Param("userId") Long userId);
+
+    /** A channel by name, also a deleted one (hidden from normal queries), so its name can be reused. */
+    @Query(value = "SELECT * FROM channels WHERE name = :name", nativeQuery = true)
+    Optional<Channel> findAnyByName(@org.springframework.data.repository.query.Param("name") String name);
 
     /** Admin channel list with the creator loaded, so the page can show who made each channel. */
     @Query("select c from Channel c left join fetch c.createdBy order by c.name")

@@ -1,6 +1,7 @@
 package com.error404.bondhunet.seed;
 
 import com.error404.bondhunet.entity.Channel;
+import com.error404.bondhunet.entity.MessageType;
 import com.error404.bondhunet.entity.Role;
 import com.error404.bondhunet.entity.User;
 import com.error404.bondhunet.service.ChannelService;
@@ -67,24 +68,25 @@ public class DataSeeder implements CommandLineRunner {
                 userService.create("011221001", "cr.demo@uiu.ac.bd", DEMO_PHONE_CR, "Demo CR",
                         "CSE", Role.CR, "cr123456"));
 
-        Channel general = channelService.create("general",
+        // Seeded with fixed versions and IDs, identical on every laptop, so sync doesn't duplicate them
+        Channel general = channelService.seed("general",
                 "Everyone on this campus mesh", false, null, teacher);
-        Channel notices = channelService.create("cse-notice",
+        Channel notices = channelService.seed("cse-notice",
                 "Class updates for CSE", false, null, teacher);
-        Channel batch = channelService.create("batch-chat",
+        Channel batch = channelService.seed("batch-chat",
                 "Private chat for batch 221", true, DEMO_JOIN_CODE, cr);
 
         channelService.addMember(cr.getId(), batch.getId());
         channelService.addMember(teacher.getId(), batch.getId());
 
-        messageService.post(teacher, general.getId(),
-                "Welcome to BondhuNet! Messages here are saved in this laptop's MySQL database.");
-        messageService.postNotice(teacher, notices,
-                "Class test 1 is on Sunday at 10:00 in room 402. Topics: threads and socket programming.");
-        messageService.post(cr, notices.getId(),
-                "Noted, sir. I'll share it with the batch.");
-        messageService.post(cr, batch.getId(),
-                "Welcome to the private batch chat. You got in with the join code.");
+        messageService.seed(teacher, general, MessageType.CHAT,
+                "Welcome to BondhuNet! Messages are saved in each laptop's MySQL and shared by sync.", 2);
+        messageService.seed(teacher, notices, MessageType.NOTICE,
+                "Class test 1 is on Sunday at 10:00 in room 402. Topics: threads and socket programming.", 3);
+        messageService.seed(cr, notices, MessageType.CHAT,
+                "Noted, sir. I'll share it with the batch.", 4);
+        messageService.seed(cr, batch, MessageType.CHAT,
+                "Welcome to the private batch chat. You got in with the join code.", 5);
 
         log.info("Demo data created. Logins: teacher.demo@uiu.ac.bd / teacher123 (teacher), "
                 + "cr.demo@uiu.ac.bd / cr123456 (CR). Their login codes appear in this console "

@@ -1,4 +1,4 @@
-# BondhuNet — Phase 2 (40% update)
+# BondhuNet — Phase 3 (60% update)
 
 Offline-first campus messenger by **Team ERROR 404**.
 Spring Boot backend · HTML/CSS frontend (Thymeleaf) · MySQL database · Java threads · UDP sockets.
@@ -8,6 +8,8 @@ Phase 1 proved the **frontend ↔ Spring Boot ↔ MySQL** connection, the design
 Phase 2 adds an **Admin role that manages everything** and **fixed tasks for each role**
 (Student, Class representative, Teacher, Admin), official notices, channel tools, the Network page,
 CSRF protection and unit tests.
+Phase 3 adds **sync between laptops over TCP sockets (gossip)**: messages, removals and channel changes spread
+from laptop to laptop with no internet, and the feed updates live.
 
 **Sign-up and login use two-step verification.** Only university emails (`…@uiu.ac.bd`, including
 subdomains such as `bscse.uiu.ac.bd`) can register, and every account has a mobile number.
@@ -75,7 +77,79 @@ Private channel **#batch-chat** join code: **`404404`**
 
 ---
 
-## 2. Phase 2: roles and their fixed tasks
+## 2. Phase 3: sync between laptops (60%)
+
+Every laptop keeps its own MySQL. Laptops that found each other by UDP (Phase 1) now **share their data over
+TCP sockets**: every 5 seconds each laptop picks 1–2 random online laptops and syncs with them (*gossip*).
+After a few rounds everything has reached everyone, with no server and no internet. A laptop that moves to
+another Wi-Fi carries the messages there.
+
+**What travels:** messages and notices, **removals** (a removed message or a deleted channel), and **channel
+changes** (new channel, private/public, new join code). Accounts and logins stay on each laptop; a message from
+another laptop shows its author's name, batch and role, plus a small *via Laptop-name* label.
+
+### The protocol (TCP, 4-byte length + JSON per frame)
+
+```
+client (started it)                        server
+  HELLO {nodeId, summary}         ─────▶
+                                  ◀─────   HELLO {nodeId, summary}     (or BUSY: already syncing)
+                                  ◀─────   BATCH {what the client lacks}
+  BATCH {what the server lacks}   ─────▶
+                                  ◀─────   BYE {received: n}
+```
+
+The **summary** is a version vector: for every laptop, the highest Lamport time I have from it.
+Comparing summaries tells each side exactly what the other is missing, so a second sync right after sends nothing.
+
+### Threads (all in `sync/`, started by `SyncService` when the app is ready, stopped on shutdown)
+
+| Thread | Class | Job |
+|---|---|---|
+| `bn-tcp-acceptor` | `TcpSyncServer` | Blocks in `ServerSocket.accept()` on port 9000; hands each connection to the pool |
+| `bn-sync-1…4` | worker pool (`ExecutorService`) | Runs sync sessions (`SyncSession`), several laptops in parallel |
+| `bn-gossip` | `GossipScheduler` | Every 5 s picks 1–2 random online peers and starts a session |
+| `bn-db-writer` | `DbWriter` | The **only** thread that saves synced data: takes batches from a `BlockingQueue` (producer–consumer) |
+
+### Rules that make every laptop end up the same (`MergeRules`, unit-tested)
+
+- **Duplicates:** a message has one UUID everywhere. `ConcurrentHashMap.putIfAbsent` drops one already queued,
+  and the UNIQUE key on `message_uuid` backs it up in MySQL.
+- **One session per peer:** a concurrent set of node IDs; a second session gets `BUSY`.
+- **Removals win:** a removed message stays as a hidden *tombstone* (`deleted = 1`, content emptied). The removal
+  travels, and an old copy on another laptop can never bring the message back. Normal pages never see tombstones
+  (`@SQLRestriction("deleted = 0")`); the sync code reads them with SQL (`JdbcSyncStore`).
+- **Channels: last writer wins.** Every channel change gets a Lamport time; the newer version wins, and on a tie
+  the higher node ID wins, so all laptops pick the same winner. Channels are matched by name.
+- **Deleting a channel** removes all its messages on every laptop, also ones written on a laptop that hadn't heard
+  of the deletion yet.
+- **Order:** the feed is sorted by Lamport clock (`max(local, received) + 1` on every received item).
+- **Timeouts:** 3 s to connect, 10 s per read, so a dead laptop never blocks a worker. Frames over 16 MB are refused.
+
+### Phase 3 demo (about 4 minutes, one laptop)
+
+1. Run two nodes: the normal run (port 8080, TCP 9000) and the `node-b` profile (port 8081, TCP 9001), see section 6.
+2. Open **http://localhost:8080** and **http://localhost:8081** side by side, log in on both (any demo account).
+3. On the **Network** page both show the other laptop; the ring counts **"Next sync in 0:05"** and the table shows
+   *Last sync: 2 s ago · sent 0, got 0*.
+4. Post a message on 8080 → within 5 s it slides into the same channel on 8081, with **via Laptop-name** and a Lamport number.
+5. Remove it on 8081 → it fades out on 8080 a few seconds later.
+6. As admin, create a private channel on 8080 → it appears on 8081 with the same join code. Delete it → gone on both.
+7. Stop node-b, post on 8080, start node-b again → the message arrives after its first sync (that's the offline part).
+8. The console shows the thread names: `Synced with … (bn-sync-2 thread)`, `Saved from sync: … (bn-db-writer)`.
+
+**Tests:** `FrameCodecTest`, `MergeRulesTest` and `SyncSessionTest` run real TCP sockets between 2–4 in-memory
+laptops: removal and channel-delete spreading, concurrent channel edits, 60 random actions converging, the gossip
+threads, and the DbWriter queue.
+
+> **Updating from Phase 2:** nothing to do by hand. JPA adds the new columns, `SchemaUpgrade` gives older messages
+> their author details and older channels a version. Demo data is now created with fixed IDs, the same on every
+> laptop, so it appears once after sync. Databases made before Phase 3 created it with random IDs, so the demo
+> messages show twice after the first sync: for a clean demo, drop `bondhunet` (and `bondhunet_b`) once.
+
+---
+
+## 3. Phase 2: roles and their fixed tasks
 
 | Task | Student | Class rep | Teacher | Admin |
 |---|:---:|:---:|:---:|:---:|
@@ -172,7 +246,7 @@ Other roles opening `/admin` get the pixel **403** page.
 
 ---
 
-## 3. Phase 1 checklist (what to show the faculty)
+## 4. Phase 1 checklist (what to show the faculty)
 
 - [ ] App starts with no errors → tables appear in phpMyAdmin under `bondhunet`
 - [ ] **Register** with a non-university email → refused ("Use your university email…")
@@ -197,12 +271,12 @@ Other roles opening `/admin` get the pixel **403** page.
    Point out that the SMS came through the Android phone on the local Wi-Fi: no internet involved.
 3. Post "Hello from Phase 1" → refresh phpMyAdmin → show the row in `messages`.
 4. Join #batch-chat: type a wrong code first (red shake), then `404404` (green merge).
-5. Network panel: start a second node (section 4) → it appears; stop it → offline after 15 s.
+5. Network panel: start a second node (section 6) → it appears; stop it → offline after 15 s.
 6. Close with the roadmap: TCP gossip sync (Phase 3), signed notices (Phase 4).
 
 ---
 
-## 4. Threads and networking (viva notes)
+## 5. Threads and networking (viva notes)
 
 All of this lives in `network/` and starts and stops with Spring Boot (`DiscoveryService` is a `SmartLifecycle` bean).
 
@@ -211,6 +285,10 @@ All of this lives in `network/` and starts and stops with Spring Boot (`Discover
 | `bn-multicast-listener` | `MulticastListener` | Blocks on `MulticastSocket.receive()`. Each HELLO packet from another laptop is saved to the `peers` table. Closing the socket on shutdown ends the loop. |
 | `bn-beacon` | `BeaconSender` | A `ScheduledExecutorService` sends our HELLO to `230.1.1.1:4446` every 3 s. TTL = 1 keeps it on the local network. |
 | `bn-peer-cleaner` | `PeerCleaner` | Every 5 s, marks peers OFFLINE if no HELLO arrived in 15 s. |
+| `bn-tcp-acceptor` | `TcpSyncServer` | Phase 3: accepts TCP sync sessions on port 9000 and hands them to the pool. |
+| `bn-sync-1…4` | `SyncSession` (pool) | Phase 3: one sync session each (client or server side). |
+| `bn-gossip` | `GossipScheduler` | Phase 3: every 5 s, starts sessions with 1–2 random online peers. |
+| `bn-db-writer` | `DbWriter` | Phase 3: the single consumer that writes synced data to MySQL. |
 
 **HELLO packet (UDP, JSON):** `{"type":"HELLO","nodeId":"…","nodeName":"…","tcpPort":9000,"messageCount":42}`
 
@@ -231,12 +309,12 @@ IP address in advance, and no central server.
 - Until the code is right, sign-up data waits in the HTTP session; nothing is written to `users`.
 
 **Why a Lamport clock?** Laptop clocks disagree. Each message gets a counter (`L1`, `L2`, … shown in the
-feed). Posting does `clock + 1`. Receiving (Phase 3) will do `max(local, received) + 1`.
+feed). Posting, removing and changing a channel do `clock + 1`. Receiving by sync does `max(local, received) + 1`.
 Messages are ordered by that counter, not by wall-clock time.
 
 ---
 
-## 5. Run two or three nodes on one laptop
+## 6. Run two or three nodes on one laptop
 
 Each node needs its own web port, TCP port and database. Profiles are ready:
 
@@ -248,10 +326,13 @@ mvn spring-boot:run -Dspring-boot.run.profiles=node-c     # http://localhost:808
 In IntelliJ: Run → Edit Configurations → copy the run config → *Active profiles* = `node-b`.
 
 On **two real laptops**: connect both to the same Wi-Fi or phone hotspot and run the app normally on each.
+Allow Java through the firewall on **private networks** (UDP 4446 for discovery, TCP 9000 for sync).
+
+The nodes sync with each other automatically (Phase 3). **Network → Sync now** starts a round right away.
 
 ---
 
-## 6. Troubleshooting
+## 7. Troubleshooting
 
 | Problem | Fix |
 |---|---|
@@ -259,6 +340,9 @@ On **two real laptops**: connect both to the same Wi-Fi or phone hotspot and run
 | `Communications link failure` | MySQL isn't running — start it in XAMPP |
 | No SMS arrives | SMS is off by default: the code is in the console (`[DEV MODE]`). With the Android gateway, check that the phone is on the same Wi-Fi, Local Server is on, the address/password match, and the SIM has SMS balance. Errors appear in the console as `SMS gateway answered HTTP …` |
 | `Unknown column 'phone'` or startup errors about `users` | Drop the `bondhunet` database once; it's recreated with the new columns |
+| Laptops see each other on the Network page but never sync ("couldn't connect") | The firewall blocks TCP 9000. Allow Java on private networks, or open TCP 9000 (9001, 9002 for node-b/c) |
+| `TCP port 9000 is busy` on the Network page | Another BondhuNet (or another program) uses it. Stop it, or set `bondhunet.tcp.port` to a free port |
+| Demo messages appear twice after syncing | The databases were made before Phase 3. Drop `bondhunet` and `bondhunet_b` once |
 | `Data truncated for column 'role'` when the app starts | The `role` column doesn't know `ADMIN` yet. In phpMyAdmin → SQL run `ALTER TABLE bondhunet.users MODIFY role ENUM('STUDENT','CR','TEACHER','ADMIN') NOT NULL;` or drop the database once |
 | `Data truncated for column 'purpose'` when asking for a reset code | `otp_codes.purpose` doesn't know the new values yet. In phpMyAdmin → SQL run `ALTER TABLE bondhunet.otp_codes MODIFY purpose ENUM('REGISTER','LOGIN','RESET_PASSWORD','CHANGE_PHONE') NOT NULL;` |
 | A form shows the 403 page | The page was open from before a restart or logout, so its security token expired. Reload the page and try again |
@@ -268,7 +352,7 @@ On **two real laptops**: connect both to the same Wi-Fi or phone hotspot and run
 
 ---
 
-## 7. Project structure
+## 8. Project structure
 
 ```
 src/main/java/com/error404/bondhunet
@@ -281,11 +365,14 @@ src/main/java/com/error404/bondhunet
 ├── repository/    Spring Data JPA repositories
 ├── entity/        User, OtpCode, Channel, ChannelMember, Message, Peer, SyncLog, AuditLog (+ enums)
 ├── dto/           form objects with validation, JSON records
+├── sync/          Phase 3: SyncService, TcpSyncServer, GossipScheduler, SyncSession, DbWriter, JdbcSyncStore,
+│                  FrameCodec, MergeRules, SyncFrame/SyncBatch/SyncMessage/SyncChannel
 ├── network/       DiscoveryService, MulticastListener, BeaconSender, PeerCleaner, NodeIdentity, HelloPacket
 ├── concurrency/   LamportClock
 └── seed/          DataSeeder (demo data, first run only)
 
-src/test/java      unit tests (PhoneNumbers, AuthProperties, Permissions, CSRF)
+src/test/java      unit tests (phone numbers, email, batch, block reasons, roles, CSRF) and sync tests
+                   (frame codec, merge rules, real-socket sessions and gossip between in-memory laptops)
 
 src/main/resources
 ├── templates/     index, register, login, verify, forgot, reset, app, join, notices, network, people,
@@ -304,11 +391,12 @@ The colour tokens are in `static/css/tokens.css`. Fonts are bundled, so the UI w
 
 ---
 
-## 8. Next phases
+## 9. Next phases
 
 - **Phase 2 (40%):** ✓ admin role and fixed role tasks, notices, channel tools, Network page, CSRF, tests
-- **Phase 3 (60%):** TCP gossip sync (`TcpSyncServer`, `GossipScheduler`, sync worker pool, `DbWriter`), live feed;
-  admin deletions and role changes travel to the other laptops
-- **Phase 4 (80%):** Ed25519-signed notices, Verified badge, SOS broadcast
+- **Phase 3 (60%):** ✓ TCP gossip sync (`TcpSyncServer`, `GossipScheduler`, sync worker pool, `DbWriter`), live feed;
+  removals and channel changes travel to the other laptops
+- **Phase 4 (80%):** Ed25519 signatures on notices and admin decisions (so a laptop can't fake an admin), Verified
+  badge, account and role sync, private-channel encryption, SOS broadcast
 - **Phase 5 (100%):** tests, measurements, final report
 # Bondhu_Net

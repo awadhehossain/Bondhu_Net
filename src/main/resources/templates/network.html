@@ -12,14 +12,14 @@
     <div class="panel__head">
         <div>
             <h1>Network</h1>
-            <p>Laptops running BondhuNet on the same Wi-Fi find each other with UDP multicast. No internet needed.</p>
+            <p>Laptops on the same Wi-Fi find each other with UDP multicast and share messages with TCP gossip. No internet needed.</p>
         </div>
     </div>
 
     <div class="network-page">
         <!-- Live panel: app.js polls GET /api/peers every 3 s -->
         <aside class="network card network--page" aria-label="Live network" data-network-panel
-               th:attr="data-interval=${beaconIntervalMs}, data-running=${discoveryRunning}">
+               th:attr="data-interval=(${syncRunning} ? ${syncIntervalMs} : ${beaconIntervalMs}), data-running=${discoveryRunning}, data-sync=${syncRunning}">
             <th:block th:replace="~{fragments/network :: panel}"></th:block>
         </aside>
 
@@ -33,7 +33,7 @@
                 </div>
                 <div class="table-wrap">
                     <table class="table">
-                        <thead><tr><th>Laptop</th><th>Address</th><th>Status</th><th>Last seen</th></tr></thead>
+                        <thead><tr><th>Laptop</th><th>Address</th><th>Status</th><th>Last seen</th><th>Last sync</th></tr></thead>
                         <tbody>
                         <tr th:each="p : ${peers}">
                             <td><div class="cell-main"><strong th:text="${p.nodeName}">Node-B</strong><span class="tabular" th:text="${#strings.substring(p.nodeId, 0, 8)}">a1b2c3d4</span></div></td>
@@ -43,20 +43,42 @@
                                 <span class="badge" th:unless="${p.status.name() == 'ONLINE'}">Offline</span>
                             </td>
                             <td class="tabular" th:text="${#temporals.format(p.lastSeen, 'd MMM, HH:mm:ss')}">14 Dec, 10:00:03</td>
+                            <td class="tabular" th:text="${syncText[p.nodeId] != null} ? ${syncText[p.nodeId]} : 'not yet'">4 s ago · sent 3, got 5</td>
                         </tr>
-                        <tr th:if="${#lists.isEmpty(peers)}"><td colspan="4" class="empty-row">No other laptops yet.</td></tr>
+                        <tr th:if="${#lists.isEmpty(peers)}"><td colspan="5" class="empty-row">No other laptops yet.</td></tr>
                         </tbody>
                     </table>
+                </div>
+            </section>
+
+            <!-- Sync (Phase 3) -->
+            <section class="section card">
+                <div class="section__head">
+                    <div>
+                        <h2>Sync</h2>
+                        <p th:text="${syncStatus}">Listening on TCP 9000, gossip every 5 s</p>
+                    </div>
+                    <form th:action="@{/network/sync}" method="post">
+                        <button class="btn btn--primary btn--small" type="submit" th:disabled="${!syncRunning}">Sync now</button>
+                    </form>
+                </div>
+                <div class="alert alert--success" role="status" th:if="${notice != null}" th:text="${notice}">Sync started.</div>
+                <div class="mini-stats mini-stats--two">
+                    <div class="mini-stat"><span class="mini-stat__value tabular" th:text="${syncSent}">0</span><span class="mini-stat__label">Items sent since start</span></div>
+                    <div class="mini-stat"><span class="mini-stat__value tabular" th:text="${syncReceived}">0</span><span class="mini-stat__label">Items received since start</span></div>
                 </div>
             </section>
 
             <section class="section card">
                 <div class="section__head"><h2>How it works</h2></div>
                 <ul class="rules">
-                    <li><code>bn-beacon</code> sends a HELLO packet to 230.1.1.1:4446 every 3 seconds.</li>
-                    <li><code>bn-multicast-listener</code> receives HELLO packets from other laptops and saves them as peers.</li>
+                    <li><code>bn-beacon</code> sends a HELLO packet to 230.1.1.1:4446 every 3 seconds; <code>bn-multicast-listener</code> receives the others' HELLOs and saves them as peers.</li>
                     <li><code>bn-peer-cleaner</code> marks a laptop offline when it stays quiet for 15 seconds.</li>
-                    <li>Each message carries a Lamport clock, so laptops agree on the order. Message sync over TCP comes in Phase 3.</li>
+                    <li><code>bn-gossip</code> picks 1–2 random online laptops every 5 seconds. A <code>bn-sync-N</code> worker (pool of 4) connects over TCP and both sides swap a summary: the latest Lamport time they have from every laptop (a version vector).</li>
+                    <li>Each side then sends only what the other is missing: new messages, removals and channel changes. Frames are a 4-byte length plus JSON.</li>
+                    <li><code>bn-tcp-acceptor</code> accepts sessions from other laptops and hands each to the worker pool, so several laptops can sync at once.</li>
+                    <li>Received items go into a queue; one thread, <code>bn-db-writer</code>, saves them to MySQL (producer–consumer), so two sessions never write the same message twice.</li>
+                    <li>Removed messages and deleted channels stay as hidden tombstones, so the removal travels too and an old copy on another laptop can't bring them back.</li>
                 </ul>
             </section>
         </div>

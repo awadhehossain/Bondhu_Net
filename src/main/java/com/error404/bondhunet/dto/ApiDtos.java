@@ -1,7 +1,7 @@
 package com.error404.bondhunet.dto;
 
-import com.error404.bondhunet.entity.Message;
 import com.error404.bondhunet.entity.Peer;
+import com.error404.bondhunet.sync.SyncService;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -48,20 +48,30 @@ public final class ApiDtos {
                                 long messages, long channels, long peersOnline) {
     }
 
-    public record MessageView(Long id, String author, Long authorId, String authorBatch, String content, String type,
-                              long lamportClock, LocalDateTime createdAt, boolean verified) {
-        public static MessageView of(Message m) {
-            String batch = m.getAuthor() == null ? null : m.getAuthor().getBatch();
-            return new MessageView(m.getId(), m.getAuthorName(), m.getAuthorId(), batch, m.getContent(),
-                    m.getType().name(), m.getLamportClock(), m.getCreatedAt(), m.isVerified());
+    /** One message for the live feed (app.js draws it like the server-rendered ones). */
+    public record MessageView(Long id, String author, Long authorId, String authorBatch, String authorRole,
+                              String content, String type, long lamportClock, String time, String isoTime,
+                              boolean mine, boolean canDelete, String via) {
+    }
+
+    /** New messages after the last one the page has, and recently removed ones to take away. */
+    public record FeedResponse(List<MessageView> messages, List<Long> removedIds) {
+    }
+
+    /** A laptop nearby, with its last sync (lastSyncSecondsAgo is null when we haven't synced yet). */
+    public record PeerView(String nodeName, String ipAddress, int tcpPort, String status, long lastSeenSecondsAgo,
+                           Long lastSyncSecondsAgo, boolean lastSyncOk, int lastSent, int lastReceived) {
+        public static PeerView of(Peer p, SyncService.PeerSync sync) {
+            long ago = Math.max(0, Duration.between(p.getLastSeen(), LocalDateTime.now()).toSeconds());
+            Long syncAgo = sync == null || sync.at() == 0 ? null
+                    : Math.max(0, (System.currentTimeMillis() - sync.at()) / 1000);
+            return new PeerView(p.getNodeName(), p.getIpAddress(), p.getTcpPort(), p.getStatus().name(), ago,
+                    syncAgo, sync != null && sync.ok(), sync == null ? 0 : sync.sent(), sync == null ? 0 : sync.received());
         }
     }
 
-    public record PeerView(String nodeName, String ipAddress, int tcpPort, String status, long lastSeenSecondsAgo) {
-        public static PeerView of(Peer p) {
-            long ago = Math.max(0, Duration.between(p.getLastSeen(), LocalDateTime.now()).toSeconds());
-            return new PeerView(p.getNodeName(), p.getIpAddress(), p.getTcpPort(), p.getStatus().name(), ago);
-        }
+    public record SyncView(boolean running, String status, long gossipIntervalMs, long nextSyncInMs,
+                           long totalSent, long totalReceived, int queued) {
     }
 
     public record NodeView(String nodeId, String nodeName, int tcpPort) {
@@ -70,6 +80,6 @@ public final class ApiDtos {
     public record DiscoveryView(boolean running, String status, long beaconIntervalMs, long nextBeaconInMs) {
     }
 
-    public record NetworkResponse(NodeView node, DiscoveryView discovery, List<PeerView> peers) {
+    public record NetworkResponse(NodeView node, DiscoveryView discovery, SyncView sync, List<PeerView> peers) {
     }
 }

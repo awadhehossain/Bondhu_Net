@@ -10,7 +10,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * Lamport logical clock. Laptop clocks disagree, so messages are ordered by this
  * counter instead of wall-clock time.
  * - Local event (posting a message): clock = clock + 1
- * - Receiving a message (Phase 3):   clock = max(clock, received) + 1
+ * - Receiving an event by sync:       clock = max(clock, received) + 1
+ * The same clock also stamps removals and channel changes, so every change can travel in order.
  * AtomicLong makes both steps safe when several threads use the clock at once.
  */
 @Component
@@ -23,7 +24,7 @@ public class LamportClock {
         this.messageRepository = messageRepository;
     }
 
-    /** Continue from the highest clock already stored, so order survives a restart. */
+    /** Continue from the highest clock already stored (messages, removals, channels), so order survives a restart. */
     @PostConstruct
     void init() {
         value.set(messageRepository.findMaxLamportClock());
