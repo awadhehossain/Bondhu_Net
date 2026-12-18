@@ -9,6 +9,7 @@ import com.error404.bondhunet.dto.ApiDtos.MessageView;
 import com.error404.bondhunet.dto.ApiDtos.SyncView;
 import com.error404.bondhunet.dto.ApiDtos.NetworkResponse;
 import com.error404.bondhunet.dto.ApiDtos.NodeView;
+import com.error404.bondhunet.dto.ApiDtos.OnlineView;
 import com.error404.bondhunet.dto.ApiDtos.PeerView;
 import com.error404.bondhunet.dto.ApiDtos.ResendResponse;
 import com.error404.bondhunet.dto.ApiDtos.StatsResponse;
@@ -16,6 +17,7 @@ import com.error404.bondhunet.dto.ApiDtos.ThemeRequest;
 import com.error404.bondhunet.dto.ApiDtos.ThemeResponse;
 import com.error404.bondhunet.entity.Channel;
 import com.error404.bondhunet.entity.Message;
+import com.error404.bondhunet.entity.Role;
 import com.error404.bondhunet.entity.User;
 import com.error404.bondhunet.sync.SyncService;
 import com.error404.bondhunet.entity.Theme;
@@ -28,6 +30,7 @@ import com.error404.bondhunet.service.ChannelService;
 import com.error404.bondhunet.service.ChannelService.JoinOutcome;
 import com.error404.bondhunet.service.MessageService;
 import com.error404.bondhunet.service.PeerService;
+import com.error404.bondhunet.service.PresenceService;
 import com.error404.bondhunet.service.StatsService;
 import com.error404.bondhunet.service.ThemeService;
 import com.error404.bondhunet.service.UserService;
@@ -66,11 +69,13 @@ public class ApiController {
     private final AuthFlowService authFlow;
     private final FeedViews feedViews;
     private final SyncService syncService;
+    private final PresenceService presence;
 
     public ApiController(StatsService statsService, ThemeService themeService, UserService userService,
                          ChannelService channelService, MessageService messageService, PeerService peerService,
                          NodeIdentity nodeIdentity, DiscoveryService discoveryService, AuthFlowService authFlow,
-                         FeedViews feedViews, SyncService syncService) {
+                         FeedViews feedViews, SyncService syncService, PresenceService presence) {
+        this.presence = presence;
         this.statsService = statsService;
         this.themeService = themeService;
         this.userService = userService;
@@ -169,7 +174,7 @@ public class ApiController {
     }
 
     @GetMapping("/peers")
-    public NetworkResponse peers() {
+    public NetworkResponse peers(@SessionAttribute(SessionKeys.USER_ID) Long userId) {
         NodeView node = new NodeView(nodeIdentity.getNodeId(), nodeIdentity.getNodeName(), nodeIdentity.getTcpPort());
         DiscoveryView discovery = new DiscoveryView(discoveryService.isRunning(), discoveryService.getStatus(),
                 discoveryService.getBeaconIntervalMs(), discoveryService.getNextBeaconInMs());
@@ -177,8 +182,11 @@ public class ApiController {
                 syncService.getNextSyncInMs(), syncService.getTotalSent(), syncService.getTotalReceived(),
                 syncService.getQueued());
         List<PeerView> peers = peerService.all().stream()
-                .map(p -> PeerView.of(p, syncService.lastSync(p.getNodeId()).orElse(null))).toList();
-        return new NetworkResponse(node, discovery, sync, peers);
+                .map(p -> PeerView.of(p, syncService.lastSync(p.getNodeId()).orElse(null),
+                        peerService.onlineUsers(p))).toList();
+        boolean admin = userService.findById(userId).map(u -> u.getRole() == Role.ADMIN).orElse(false);
+        List<OnlineView> online = presence.online().stream().map(s -> OnlineView.of(s, userId, admin)).toList();
+        return new NetworkResponse(node, discovery, sync, peers, online);
     }
 
     private static String redirectFor(Channel channel) {

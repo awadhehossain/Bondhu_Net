@@ -21,9 +21,11 @@ import java.util.Optional;
 public class AuthInterceptor implements HandlerInterceptor {
 
     private final UserService userService;
+    private final com.error404.bondhunet.service.PresenceService presence;
 
-    public AuthInterceptor(UserService userService) {
+    public AuthInterceptor(UserService userService, com.error404.bondhunet.service.PresenceService presence) {
         this.userService = userService;
+        this.presence = presence;
     }
 
     @Override
@@ -34,6 +36,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         if (id instanceof Long userId) {
             Optional<User> user = userService.findById(userId);
             if (user.isPresent() && !user.get().isBlocked() && !user.get().isPendingApproval()) {
+                presence.touch(user.get(), request.getHeader("User-Agent")); // for the "online now" dots
                 return true;
             }
             // Deleted, blocked or not approved: end the session.

@@ -19,6 +19,9 @@ import java.util.List;
 public class PeerService {
 
     private final PeerRepository peerRepository;
+    /** nodeId -> online users in its last beacon; written by the UDP listener thread, read by web threads. */
+    private final java.util.concurrent.ConcurrentHashMap<String, Integer> onlineByNode =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     public PeerService(PeerRepository peerRepository) {
         this.peerRepository = peerRepository;
@@ -34,6 +37,12 @@ public class PeerService {
         peer.setLastSeen(LocalDateTime.now());
         peer.setStatus(PeerStatus.ONLINE);
         peerRepository.save(peer);
+        onlineByNode.put(hello.nodeId(), Math.max(0, Math.min(hello.onlineUsers(), 10_000)));
+    }
+
+    /** People using BondhuNet through that laptop, from its last HELLO beacon (0 when it's offline). */
+    public int onlineUsers(Peer peer) {
+        return peer.getStatus() == PeerStatus.ONLINE ? onlineByNode.getOrDefault(peer.getNodeId(), 0) : 0;
     }
 
     /** Marks peers OFFLINE when no HELLO arrived within the timeout. Returns how many changed. */

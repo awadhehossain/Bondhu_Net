@@ -151,6 +151,23 @@ Comparing summaries tells each side exactly what the other is missing, so a seco
 8. The console shows the thread names: `Synced with … (bn-sync-2 thread)`, `Saved from sync: … (bn-db-writer)`.
 9. As admin on 8080, set a new campus code → node-b's console prints `Campus code changed on another laptop`,
    and logging in on 8081 now needs the new code.
+10. Open 8080 from a phone on the same Wi-Fi (`http://<laptop IP>:8080`) and log in → a new **dot** pops in next to
+    the laptop on the Network map, and node-b's map shows "1 online" next to that laptop.
+
+### Laptops (nodes) and people (clients) on the map
+
+A laptop running BondhuNet is a **node**: it stores and forwards data. A phone or laptop that only opens it in a
+browser is a **client** of that node; signing up there doesn't make a new node. The Network map shows both:
+
+- **Squares** are laptops. **Dots** are people online right now, each joined to the laptop they use. A newcomer's dot
+  pops in. Someone counts as online for 20 seconds after their last page or feed poll (every 3 s); logging out
+  removes the dot at once (`PresenceService`, in memory).
+- The UDP HELLO beacon also carries `onlineUsers`, so every laptop shows how many people use each other laptop
+  ("Lab-PC-2 · 9 online"). The Network page table has a *People online* column.
+- **Privacy:** only an admin sees names when hovering a dot; everyone else sees "You" on their own dot and
+  "Someone on a phone/computer" on the others. Other laptops get a count, never names.
+
+![Network map: laptops as squares, people online as dots](docs/screenshots/phase3-online-dots.png)
 
 **Tests:** `FrameCodecTest`, `MergeRulesTest` and `SyncSessionTest` run real TCP sockets between 2–4 in-memory
 laptops: removal and channel-delete spreading, concurrent channel edits, login settings spreading (newest wins,
@@ -265,7 +282,7 @@ On **/admin** (Overview) the *Login check* card has two choices; the newest choi
 - **CSRF protection:** every form carries a hidden `_csrf` token and JavaScript sends it as `X-CSRF-Token`;
   a POST without it gets 403 (`config/CsrfTokens`, `CsrfFormFields`, `CsrfInterceptor`)
 - **Unit tests** in `src/test`: phone numbers, university email check, batch from ID, block reasons, role rules, CSRF,
-  temporary passwords and campus codes.
+  temporary passwords, campus codes, online presence and the HELLO beacon.
   Run them in IntelliJ (right-click `src/test/java` → Run 'All Tests') or with `mvn test`.
 
 ### Phase 2 demo (about 4 minutes)

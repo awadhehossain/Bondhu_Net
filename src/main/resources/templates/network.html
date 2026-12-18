@@ -33,7 +33,7 @@
                 </div>
                 <div class="table-wrap">
                     <table class="table">
-                        <thead><tr><th>Laptop</th><th>Address</th><th>Status</th><th>Last seen</th><th>Last sync</th></tr></thead>
+                        <thead><tr><th>Laptop</th><th>Address</th><th>Status</th><th>People online</th><th>Last seen</th><th>Last sync</th></tr></thead>
                         <tbody>
                         <tr th:each="p : ${peers}">
                             <td><div class="cell-main"><strong th:text="${p.nodeName}">Node-B</strong><span class="tabular" th:text="${#strings.substring(p.nodeId, 0, 8)}">a1b2c3d4</span></div></td>
@@ -42,10 +42,11 @@
                                 <span class="badge badge--active" th:if="${p.status.name() == 'ONLINE'}">Online</span>
                                 <span class="badge" th:unless="${p.status.name() == 'ONLINE'}">Offline</span>
                             </td>
+                            <td class="tabular" th:text="${onlineByPeer[p.nodeId]}">2</td>
                             <td class="tabular" th:text="${#temporals.format(p.lastSeen, 'd MMM, HH:mm:ss')}">14 Dec, 10:00:03</td>
                             <td class="tabular" th:text="${syncText[p.nodeId] != null} ? ${syncText[p.nodeId]} : 'not yet'">4 s ago · sent 3, got 5</td>
                         </tr>
-                        <tr th:if="${#lists.isEmpty(peers)}"><td colspan="5" class="empty-row">No other laptops yet.</td></tr>
+                        <tr th:if="${#lists.isEmpty(peers)}"><td colspan="6" class="empty-row">No other laptops yet.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -74,6 +75,7 @@
                 <ul class="rules">
                     <li><code>bn-beacon</code> sends a HELLO packet to 230.1.1.1:4446 every 3 seconds; <code>bn-multicast-listener</code> receives the others' HELLOs and saves them as peers.</li>
                     <li><code>bn-peer-cleaner</code> marks a laptop offline when it stays quiet for 15 seconds.</li>
+                    <li><strong>Laptops vs people:</strong> a laptop running BondhuNet is a <em>node</em> (it stores and forwards data). A phone or laptop that only opens it in a browser is a <em>client</em> of that node, drawn as a small dot next to it. The HELLO beacon also carries how many people are online through each laptop.</li>
                     <li><code>bn-gossip</code> picks 1–2 random online laptops every 5 seconds. A <code>bn-sync-N</code> worker (pool of 4) connects over TCP and both sides swap a summary: the latest Lamport time they have from every laptop (a version vector).</li>
                     <li>Each side then sends only what the other is missing: new messages, removals, channel changes and the admin's login settings (campus code, login mode). Frames are a 4-byte length plus JSON.</li>
                     <li><code>bn-tcp-acceptor</code> accepts sessions from other laptops and hands each to the worker pool, so several laptops can sync at once.</li>

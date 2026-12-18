@@ -162,6 +162,7 @@
   var syncStatus = panel.querySelector("[data-sync-status]");
   var deadline = performance.now() + interval;
   var lastPeers = [];
+  var lastOnline = [];
 
   function el(name, attrs, text) {
     var node = document.createElementNS(SVG_NS, name);
@@ -174,31 +175,102 @@
     return name.length > 11 ? name.slice(0, 10) + "…" : name;
   }
 
-  function drawMesh(peers) {
-    if (!mesh) return;
-    while (mesh.firstChild) mesh.removeChild(mesh.firstChild);
-    var cx = 110;
-    var cy = 68;
-    var shown = peers.slice(0, 8);
+  // ---- The map: laptops (squares) and the people online through each one (small dots) ----
+  var knownDots = {};       // dot key -> true, so only newcomers get the pop-in animation
+  var summary = panel.querySelector("[data-online-summary]");
 
-    shown.forEach(function (p, i) {
-      var angle = (Math.PI * 2 * i) / Math.max(shown.length, 1) - Math.PI / 2;
-      var x = cx + Math.cos(angle) * 78;
-      var y = cy + Math.sin(angle) * 46;
-      var online = p.status === "ONLINE";
-      mesh.appendChild(el("line", { x1: cx, y1: cy, x2: x, y2: y, "class": online ? "link link--live" : "link" }));
-      mesh.appendChild(el("rect", { x: x - 4, y: y - 4, width: 8, height: 8, rx: 1.5,
-        "class": online ? "peer-node" : "peer-node peer-node--off" }));
-      mesh.appendChild(el("text", { x: x, y: y + 16, "text-anchor": "middle" }, short(p.nodeName)));
-    });
-
-    mesh.appendChild(el("circle", { cx: cx, cy: cy, r: 14, "class": "ping", id: "mesh-ping" }));
-    mesh.appendChild(el("rect", { x: cx - 6, y: cy - 6, width: 12, height: 12, rx: 2, "class": "me-node" }));
-    mesh.appendChild(el("text", { x: cx, y: cy + 22, "text-anchor": "middle" }, "You"));
+  function dotClass(base, key, seen) {
+    seen[key] = true;
+    return knownDots[key] ? base : base + " user-dot--new";
   }
 
-  function renderPeers(peers) {
+  function drawMesh(peers, online) {
+    if (!mesh) return;
+    online = online || [];
+    while (mesh.firstChild) mesh.removeChild(mesh.firstChild);
+    var cx = 120;
+    var cy = 82;
+    var seen = {};
+    var shown = peers.slice(0, 8);
+    var layer = { links: el("g"), nodes: el("g"), dots: el("g") };
+
+    // Other laptops around the edge, each with its own people (a count from its HELLO beacon)
+    shown.forEach(function (p, i) {
+      var angle = (Math.PI * 2 * i) / Math.max(shown.length, 1) - Math.PI / 2;
+      var x = cx + Math.cos(angle) * 96;
+      var y = cy + Math.sin(angle) * 58;
+      var live = p.status === "ONLINE";
+      layer.links.appendChild(el("line", { x1: cx, y1: cy, x2: x, y2: y, "class": live ? "link link--live" : "link" }));
+      var node = el("rect", { x: x - 4, y: y - 4, width: 8, height: 8, rx: 1.5,
+        "class": live ? "peer-node" : "peer-node peer-node--off" });
+      node.appendChild(el("title", {}, p.nodeName + (live ? " · " + p.onlineUsers + " online" : " · offline")));
+      layer.nodes.appendChild(node);
+      var below = Math.sin(angle) <= 0.3;
+      layer.nodes.appendChild(el("text", { x: x, y: below ? y + 16 : y - 9, "text-anchor": "middle" }, short(p.nodeName)));
+
+      var count = live ? p.onlineUsers || 0 : 0;
+      var k = Math.min(count, 6);
+      for (var j = 0; j < k; j++) {
+        var a = angle + (j - (k - 1) / 2) * 0.55;
+        var key = "peer:" + p.nodeName + ":" + j;
+        var dot = el("circle", { cx: x + Math.cos(a) * 12, cy: y + Math.sin(a) * 12, r: 2.6,
+          "class": dotClass("user-dot user-dot--peer", key, seen) });
+        dot.appendChild(el("title", {}, count + (count === 1 ? " person" : " people") + " online through " + p.nodeName));
+        layer.dots.appendChild(dot);
+      }
+      if (count > 6) {
+        layer.dots.appendChild(el("text", { x: x + Math.cos(angle) * 24, y: y + Math.sin(angle) * 24 + 3,
+          "text-anchor": "middle", "class": "more" }, "+" + (count - 6)));
+      }
+    });
+
+    // People online through THIS laptop: one dot each, in one or two rings, newest last
+    var rings = [{ r: 24, max: 12 }, { r: 34, max: 16 }];
+    var index = 0;
+    rings.forEach(function (ring) {
+      var inRing = online.slice(index, index + ring.max);
+      inRing.forEach(function (u, i) {
+        var a = (Math.PI * 2 * i) / Math.max(inRing.length, 1) - Math.PI / 2 + (ring.r === 34 ? 0.2 : 0);
+        var x = cx + Math.cos(a) * ring.r;
+        var y = cy + Math.sin(a) * ring.r * 0.92;
+        layer.links.appendChild(el("line", { x1: cx, y1: cy, x2: x, y2: y, "class": "user-link" }));
+        var dot = el("circle", { cx: x, cy: y, r: u.me ? 4 : 3.2,
+          "class": dotClass("user-dot" + (u.me ? " user-dot--me" : "") + (u.device === "phone" ? " user-dot--phone" : ""),
+            "here:" + u.key, seen) });
+        dot.appendChild(el("title", {}, u.label));
+        layer.dots.appendChild(dot);
+      });
+      index += ring.max;
+    });
+    if (online.length > 28) {
+      layer.dots.appendChild(el("text", { x: cx + 44, y: cy + 3, "class": "more" }, "+" + (online.length - 28)));
+    }
+
+    mesh.appendChild(layer.links);
+    mesh.appendChild(layer.nodes);
+    mesh.appendChild(layer.dots);
+    mesh.appendChild(el("circle", { cx: cx, cy: cy, r: 14, "class": "ping", id: "mesh-ping" }));
+    var me = el("rect", { x: cx - 6, y: cy - 6, width: 12, height: 12, rx: 2, "class": "me-node" });
+    me.appendChild(el("title", {}, "This laptop · " + online.length + " online"));
+    mesh.appendChild(me);
+
+    // Legend: what a square and a dot mean
+    mesh.appendChild(el("rect", { x: 6, y: 158, width: 6, height: 6, rx: 1, "class": "peer-node legend" }));
+    mesh.appendChild(el("text", { x: 15, y: 164, "class": "legend-text" }, "laptop (node)"));
+    mesh.appendChild(el("circle", { cx: 78, cy: 161, r: 2.6, "class": "user-dot legend" }));
+    mesh.appendChild(el("text", { x: 84, y: 164, "class": "legend-text" }, "person online"));
+
+    knownDots = seen;
+    if (summary) {
+      var elsewhere = peers.reduce(function (sum, p) { return sum + (p.status === "ONLINE" ? p.onlineUsers || 0 : 0); }, 0);
+      summary.textContent = online.length + (online.length === 1 ? " person" : " people") +
+        " online through this laptop" + (elsewhere ? " · " + elsewhere + " through other laptops" : "");
+    }
+  }
+
+  function renderPeers(peers, online) {
     lastPeers = peers;
+    lastOnline = online || [];
     list.innerHTML = "";
     peers.forEach(function (p) {
       var li = document.createElement("li");
@@ -212,7 +284,8 @@
       meta.className = "muted tabular";
       meta.textContent = p.ipAddress + ":" + p.tcpPort + " · " +
         (p.status === "ONLINE" ? "seen " + p.lastSeenSecondsAgo + " s ago" : "offline") +
-        (p.lastSyncSecondsAgo != null ? " · synced " + p.lastSyncSecondsAgo + " s ago" : "");
+        (p.lastSyncSecondsAgo != null ? " · synced " + p.lastSyncSecondsAgo + " s ago" : "") +
+        (p.status === "ONLINE" && p.onlineUsers ? " · " + p.onlineUsers + " online" : "");
       box.appendChild(name);
       box.appendChild(meta);
       li.appendChild(dot);
@@ -220,7 +293,7 @@
       list.appendChild(li);
     });
     empty.classList.toggle("is-hidden", peers.length > 0);
-    drawMesh(peers);
+    drawMesh(peers, lastOnline);
   }
 
   function poll() {
@@ -240,7 +313,7 @@
           deadline = performance.now() + data.discovery.nextBeaconInMs;
         }
         statusText.textContent = data.discovery.status;
-        renderPeers(data.peers);
+        renderPeers(data.peers, data.online);
       })
       .catch(function () { /* keep the last view if a poll fails */ });
   }
@@ -272,7 +345,7 @@
     window.requestAnimationFrame(tick);
   }
 
-  drawMesh(lastPeers);
+  drawMesh(lastPeers, lastOnline);
   poll();
   window.setInterval(poll, 3000);
   window.requestAnimationFrame(tick);

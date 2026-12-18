@@ -11,7 +11,10 @@
     <h2 class="sidebar__title">Network</h2>
 
     <div class="node">
-        <svg class="mini-mesh" id="mini-mesh" viewBox="0 0 220 150" role="img" aria-label="Map of this node and its peers"></svg>
+        <svg class="mini-mesh" id="mini-mesh" viewBox="0 0 240 170" role="img"
+             aria-label="Map of this laptop, the other laptops and the people online through each"></svg>
+        <p class="muted online__summary" data-online-summary
+           th:text="${onlineHere} + (${onlineHere == 1} ? ' person' : ' people') + ' online through this laptop'">1 person online through this laptop</p>
         <div class="node__info">
             <span class="dot" th:classappend="${discoveryRunning} ? 'dot--online' : 'dot--offline'"></span>
             <strong th:text="${node.nodeName}">This laptop</strong>

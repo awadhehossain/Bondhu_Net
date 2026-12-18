@@ -46,9 +46,12 @@ public class AuthController {
     private final SmsService smsService;
     private final AuthProperties authProps;
     private final LoginCodeService loginCodes;
+    private final com.error404.bondhunet.service.PresenceService presence;
 
     public AuthController(UserService userService, ThemeService themeService, AuthFlowService authFlow,
-                          SmsService smsService, AuthProperties authProps, LoginCodeService loginCodes) {
+                          SmsService smsService, AuthProperties authProps, LoginCodeService loginCodes,
+                          com.error404.bondhunet.service.PresenceService presence) {
+        this.presence = presence;
         this.userService = userService;
         this.themeService = themeService;
         this.authFlow = authFlow;
@@ -221,6 +224,9 @@ public class AuthController {
     public String logout(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         if (session != null) {
+            if (session.getAttribute(SessionKeys.USER_ID) instanceof Long userId) {
+                presence.forget(userId); // the dot leaves the network map at once
+            }
             session.invalidate();
         }
         return "redirect:/";

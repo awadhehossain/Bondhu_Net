@@ -227,7 +227,7 @@
 .mini-mesh .me-node { fill: var(--accent); filter: drop-shadow(0 0 6px var(--accent-glow)); }
 .mini-mesh .peer-node { fill: var(--success); filter: drop-shadow(0 0 5px var(--success-glow)); }
 .mini-mesh .peer-node--off { fill: var(--text-muted); opacity: 0.5; filter: none; }
-.mini-mesh text { fill: var(--text-muted); font: 500 9px var(--font); }
+.mini-mesh text { fill: var(--text-muted); font: 500 9px var(--font); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
 .mini-mesh .ping { fill: none; stroke: var(--accent); stroke-width: 1.2; opacity: 0; }
 .mini-mesh .ping.is-on { animation: ping 1.4s var(--ease) both; }
 
@@ -237,6 +237,26 @@
   to { opacity: 0; transform: scale(1.6); }
 }
 .mini-mesh .ping { transform-box: fill-box; transform-origin: center; }
+
+/* People online: one small dot per person, joined to the laptop they use */
+.mini-mesh .user-link { stroke: var(--accent); stroke-opacity: 0.3; stroke-width: 0.8; }
+.mini-mesh .user-dot { fill: var(--accent); fill-opacity: 0.85; }
+.mini-mesh .user-dot--peer { fill: var(--success); }
+.mini-mesh .user-dot--phone { fill-opacity: 0.6; }
+.mini-mesh .user-dot--me { fill-opacity: 1; stroke: var(--text); stroke-width: 1; }
+.mini-mesh .user-dot--new { transform-box: fill-box; transform-origin: center; animation: dot-pop 0.7s var(--ease) both; }
+.mini-mesh .more { fill: var(--text-muted); font: 600 8px var(--font); }
+.mini-mesh .legend { filter: none; }
+.mini-mesh .legend-text { fill: var(--text-muted); font: 500 7.5px var(--font); }
+.online__summary { margin: -4px 0 10px; font-size: 12.5px; }
+@keyframes dot-pop {
+  0% { transform: scale(0); opacity: 0; }
+  60% { transform: scale(1.7); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mini-mesh .user-dot--new { animation: none; }
+}
 
 .node__info { display: flex; align-items: center; gap: 8px; }
 .node__meta { margin: 4px 0 0; font-size: 12px; }

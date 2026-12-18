@@ -4,10 +4,12 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 /**
  * The UDP multicast beacon every node sends every 3 seconds:
- * {"type":"HELLO","nodeId":"...","nodeName":"...","tcpPort":9000,"messageCount":42}
+ * {"type":"HELLO","nodeId":"...","nodeName":"...","tcpPort":9000,"messageCount":42,"onlineUsers":3}
+ * onlineUsers: people using BondhuNet through that laptop right now (0 from older versions).
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record HelloPacket(String type, String nodeId, String nodeName, int tcpPort, long messageCount) {
+public record HelloPacket(String type, String nodeId, String nodeName, int tcpPort, long messageCount,
+                          int onlineUsers) {
 
     public static final String TYPE = "HELLO";
 

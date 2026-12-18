@@ -20,9 +20,11 @@ public class NetworkModel {
     private final NodeIdentity nodeIdentity;
     private final DiscoveryService discoveryService;
     private final SyncService syncService;
+    private final com.error404.bondhunet.service.PresenceService presence;
 
     public NetworkModel(PeerService peerService, NodeIdentity nodeIdentity, DiscoveryService discoveryService,
-                        SyncService syncService) {
+                        SyncService syncService, com.error404.bondhunet.service.PresenceService presence) {
+        this.presence = presence;
         this.peerService = peerService;
         this.nodeIdentity = nodeIdentity;
         this.discoveryService = discoveryService;
@@ -42,6 +44,13 @@ public class NetworkModel {
         model.addAttribute("syncSent", syncService.getTotalSent());
         model.addAttribute("syncReceived", syncService.getTotalReceived());
         model.addAttribute("syncText", syncText(peers));
+        // People using BondhuNet through this laptop, and through each other laptop (from its beacon)
+        model.addAttribute("onlineHere", presence.count());
+        Map<String, Integer> onlineByPeer = new HashMap<>();
+        for (Peer p : peers) {
+            onlineByPeer.put(p.getNodeId(), peerService.onlineUsers(p));
+        }
+        model.addAttribute("onlineByPeer", onlineByPeer);
     }
 
     /** "4 s ago · sent 3, got 5" for each laptop we have synced with. */

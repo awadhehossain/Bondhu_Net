@@ -59,14 +59,17 @@ public final class ApiDtos {
     }
 
     /** A laptop nearby, with its last sync (lastSyncSecondsAgo is null when we haven't synced yet). */
+    /** onlineUsers: people using BondhuNet through that laptop right now (from its UDP beacon). */
     public record PeerView(String nodeName, String ipAddress, int tcpPort, String status, long lastSeenSecondsAgo,
-                           Long lastSyncSecondsAgo, boolean lastSyncOk, int lastSent, int lastReceived) {
-        public static PeerView of(Peer p, SyncService.PeerSync sync) {
+                           Long lastSyncSecondsAgo, boolean lastSyncOk, int lastSent, int lastReceived,
+                           int onlineUsers) {
+        public static PeerView of(Peer p, SyncService.PeerSync sync, int onlineUsers) {
             long ago = Math.max(0, Duration.between(p.getLastSeen(), LocalDateTime.now()).toSeconds());
             Long syncAgo = sync == null || sync.at() == 0 ? null
                     : Math.max(0, (System.currentTimeMillis() - sync.at()) / 1000);
             return new PeerView(p.getNodeName(), p.getIpAddress(), p.getTcpPort(), p.getStatus().name(), ago,
-                    syncAgo, sync != null && sync.ok(), sync == null ? 0 : sync.sent(), sync == null ? 0 : sync.received());
+                    syncAgo, sync != null && sync.ok(), sync == null ? 0 : sync.sent(), sync == null ? 0 : sync.received(),
+                    onlineUsers);
         }
     }
 
@@ -80,6 +83,22 @@ public final class ApiDtos {
     public record DiscoveryView(boolean running, String status, long beaconIntervalMs, long nextBeaconInMs) {
     }
 
-    public record NetworkResponse(NodeView node, DiscoveryView discovery, SyncView sync, List<PeerView> peers) {
+    /**
+     * One person online through this laptop: a small dot on the network map.
+     * Only an admin sees names; everyone else sees "You" for their own dot and the device for the others.
+     */
+    public record OnlineView(String key, String label, String device, boolean me) {
+        public static OnlineView of(com.error404.bondhunet.service.PresenceService.Seen s, Long viewerId,
+                                    boolean viewerIsAdmin) {
+            boolean me = s.userId().equals(viewerId);
+            String label = me ? "You (" + s.device() + ")"
+                    : viewerIsAdmin ? s.name() + " · " + s.role() + " · " + s.device()
+                    : "Someone on a " + s.device();
+            return new OnlineView(s.key(), label, s.device(), me);
+        }
+    }
+
+    public record NetworkResponse(NodeView node, DiscoveryView discovery, SyncView sync, List<PeerView> peers,
+                                  List<OnlineView> online) {
     }
 }

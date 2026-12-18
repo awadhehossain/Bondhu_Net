@@ -52,8 +52,12 @@ public class DiscoveryService implements SmartLifecycle {
     private ScheduledExecutorService beaconExecutor;
     private ScheduledExecutorService cleanerExecutor;
 
+    private final com.error404.bondhunet.service.PresenceService presence;
+
     public DiscoveryService(NetworkProperties props, NodeIdentity self, PeerService peerService,
-                            MessageRepository messageRepository, ObjectMapper mapper) {
+                            MessageRepository messageRepository, ObjectMapper mapper,
+                            com.error404.bondhunet.service.PresenceService presence) {
+        this.presence = presence;
         this.props = props;
         this.self = self;
         this.peerService = peerService;
@@ -92,7 +96,8 @@ public class DiscoveryService implements SmartLifecycle {
 
             beaconExecutor = Executors.newSingleThreadScheduledExecutor(named("bn-beacon"));
             beaconExecutor.scheduleAtFixedRate(
-                    new BeaconSender(socket, group, udp.port(), self, messageRepository, mapper, lastBeaconAt),
+                    new BeaconSender(socket, group, udp.port(), self, messageRepository, mapper, lastBeaconAt,
+                            presence::count),
                     0, props.discovery().beaconIntervalMs(), TimeUnit.MILLISECONDS);
 
             cleanerExecutor = Executors.newSingleThreadScheduledExecutor(named("bn-peer-cleaner"));
