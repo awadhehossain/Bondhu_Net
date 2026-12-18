@@ -26,7 +26,7 @@
             Your request is with the admin.
         </div>
 
-        <form th:action="@{/login}" th:object="${form}" method="post" novalidate>
+        <form th:action="@{/login}" th:object="${form}" method="post" novalidate data-busy="Checking…">
             <input type="hidden" name="next" th:value="${next}">
 
             <div class="field" th:classappend="${#fields.hasErrors('email') or loginError != null} ? 'has-error'">

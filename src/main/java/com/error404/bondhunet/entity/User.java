@@ -65,11 +65,11 @@ public class User {
     @Column(name = "block_reason", length = 200)
     private String blockReason;
 
-    @Enumerated(EnumType.STRING)
     /** The admin reset the password: the user must choose a new one at the next login. */
     @Column(name = "must_change_password", nullable = false)
     private boolean mustChangePassword;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Theme theme = Theme.DARK;
 

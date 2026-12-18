@@ -176,6 +176,7 @@ a {
   font-size: 14px;
 }
 .alert--error { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-glow); }
+.alert__list { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 2px; }
 .alert--success { background: var(--success-soft); color: var(--success); border: 1px solid var(--success-glow); }
 .alert__reason { display: block; margin-top: 6px; color: var(--text); }
 .alert--info { background: var(--accent-soft); color: var(--text); border: 1px solid var(--accent-glow); }

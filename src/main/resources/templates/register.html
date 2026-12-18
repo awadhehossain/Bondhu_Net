@@ -14,7 +14,17 @@
         <p class="auth__subtitle muted" th:unless="${campusMode}">Sign up with your university email and mobile number. We'll text a 6-digit code to your phone to confirm it's you.</p>
         <p class="auth__subtitle muted" th:if="${campusMode}">Sign up with your university email and mobile number. Next you'll type the 6-digit campus code from your admin.</p>
 
-        <form th:action="@{/register}" th:object="${form}" method="post" novalidate>
+        <form th:action="@{/register}" th:object="${form}" method="post" novalidate data-busy="Please wait…">
+            <!-- On a phone the red fields can be below the screen, so list the problems here too -->
+            <div class="alert alert--error" role="alert" data-form-errors th:if="${#fields.hasAnyErrors()}">
+                <div>
+                    <strong>Please fix this and try again:</strong>
+                    <ul class="alert__list">
+                        <li th:each="err : ${#fields.allErrors()}" th:text="${err}">This number already has an account.</li>
+                    </ul>
+                </div>
+            </div>
+
             <div class="field" th:classappend="${#fields.hasErrors('fullName')} ? 'has-error'">
                 <label for="fullName">Full name</label>
                 <input class="input" id="fullName" type="text" th:field="*{fullName}" autocomplete="name" required>
@@ -90,7 +100,8 @@
                 </div>
             </div>
 
-            <button class="btn btn--primary btn--block" type="submit">Send code by SMS</button>
+            <button class="btn btn--primary btn--block" type="submit"
+                    th:text="${campusMode} ? 'Continue' : 'Send code by SMS'">Send code by SMS</button>
         </form>
 
         <p class="auth__switch muted">Already on BondhuNet? <a th:href="@{/login}">Log in</a></p>

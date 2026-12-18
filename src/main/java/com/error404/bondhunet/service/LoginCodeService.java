@@ -184,7 +184,8 @@ public class LoginCodeService {
     }
 
     private void seed(String key, String value) {
-        if (repository.existsById(key)) {
+        // findById, not existsById: the latter builds a query on an attribute named "key", a word HQL also uses
+        if (repository.findById(key).isPresent()) {
             return;
         }
         AppSetting setting = new AppSetting(key, value);
