@@ -75,7 +75,7 @@
                     <li><code>bn-beacon</code> sends a HELLO packet to 230.1.1.1:4446 every 3 seconds; <code>bn-multicast-listener</code> receives the others' HELLOs and saves them as peers.</li>
                     <li><code>bn-peer-cleaner</code> marks a laptop offline when it stays quiet for 15 seconds.</li>
                     <li><code>bn-gossip</code> picks 1–2 random online laptops every 5 seconds. A <code>bn-sync-N</code> worker (pool of 4) connects over TCP and both sides swap a summary: the latest Lamport time they have from every laptop (a version vector).</li>
-                    <li>Each side then sends only what the other is missing: new messages, removals and channel changes. Frames are a 4-byte length plus JSON.</li>
+                    <li>Each side then sends only what the other is missing: new messages, removals, channel changes and the admin's login settings (campus code, login mode). Frames are a 4-byte length plus JSON.</li>
                     <li><code>bn-tcp-acceptor</code> accepts sessions from other laptops and hands each to the worker pool, so several laptops can sync at once.</li>
                     <li>Received items go into a queue; one thread, <code>bn-db-writer</code>, saves them to MySQL (producer–consumer), so two sessions never write the same message twice.</li>
                     <li>Removed messages and deleted channels stay as hidden tombstones, so the removal travels too and an old copy on another laptop can't bring them back.</li>

@@ -40,6 +40,18 @@
 .auth__forgot:hover { text-decoration: underline; }
 .auth__switch { margin: 20px 0 0; text-align: center; font-size: 14px; }
 
+/* Forgot password in campus-code mode: how the admin reset works */
+.forgot__steps {
+  margin: -10px 0 24px;
+  padding-left: 22px;
+  display: grid;
+  gap: 8px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.forgot__steps li::marker { color: var(--accent); font-weight: 700; }
+
 .field-hint { font-size: 13px; }
 .field-hint strong { color: var(--text); font-weight: 600; }
 

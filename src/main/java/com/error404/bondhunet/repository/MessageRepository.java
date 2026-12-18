@@ -36,12 +36,13 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     @Query("select distinct u from Message m join m.author u where m.channel.id = :channelId")
     List<com.error404.bondhunet.entity.User> findPostersInChannel(@Param("channelId") Long channelId);
 
-    /** Highest Lamport time stored anywhere (messages, removals, channels), including hidden tombstones. */
+    /** Highest Lamport time stored anywhere (messages, removals, channels, settings), including tombstones. */
     @Query(value = """
             SELECT GREATEST(
                 COALESCE((SELECT MAX(lamport_clock) FROM messages), 0),
                 COALESCE((SELECT MAX(deleted_lamport) FROM messages), 0),
-                COALESCE((SELECT MAX(lamport_clock) FROM channels), 0))
+                COALESCE((SELECT MAX(lamport_clock) FROM channels), 0),
+                COALESCE((SELECT MAX(lamport_clock) FROM app_settings), 0))
             """, nativeQuery = true)
     long findMaxLamportClock();
 

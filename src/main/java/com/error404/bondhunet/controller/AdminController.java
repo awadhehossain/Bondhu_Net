@@ -4,9 +4,11 @@ import com.error404.bondhunet.config.SessionKeys;
 import com.error404.bondhunet.entity.BlockReason;
 import com.error404.bondhunet.entity.Channel;
 import com.error404.bondhunet.entity.Role;
+import com.error404.bondhunet.entity.VerificationMode;
 import com.error404.bondhunet.entity.User;
 import com.error404.bondhunet.service.NotAllowedException;
 import com.error404.bondhunet.service.AdminService;
+import com.error404.bondhunet.service.LoginCodeService;
 import com.error404.bondhunet.service.ChannelService;
 import com.error404.bondhunet.service.Permissions;
 import com.error404.bondhunet.service.StatsService;
@@ -39,9 +41,11 @@ public class AdminController {
     private final UserService userService;
     private final StatsService statsService;
     private final ChannelService channelService;
+    private final LoginCodeService loginCodes;
 
     public AdminController(AdminService adminService, UserService userService, StatsService statsService,
-                           ChannelService channelService) {
+                           ChannelService channelService, LoginCodeService loginCodes) {
+        this.loginCodes = loginCodes;
         this.adminService = adminService;
         this.userService = userService;
         this.statsService = statsService;
@@ -56,8 +60,29 @@ public class AdminController {
         model.addAttribute("counts", adminService.counts());
         model.addAttribute("pending", adminService.pendingApprovals());
         model.addAttribute("recent", adminService.recentActions());
+        model.addAttribute("login", loginCodes.settings());
+        model.addAttribute("modes", VerificationMode.values());
         model.addAttribute("tab", "overview");
         return "admin/index";
+    }
+
+    // ---------- Login check: campus code or SMS code ----------
+
+    @PostMapping("/login-check/mode")
+    public String loginMode(@SessionAttribute(SessionKeys.USER_ID) Long adminId,
+                            @RequestParam(required = false) VerificationMode mode, RedirectAttributes flash) {
+        return act(flash, "overview", () -> loginCodes.setMode(admin(adminId), mode));
+    }
+
+    @PostMapping("/login-check/code")
+    public String campusCode(@SessionAttribute(SessionKeys.USER_ID) Long adminId,
+                             @RequestParam(required = false) String code, RedirectAttributes flash) {
+        return act(flash, "overview", () -> loginCodes.setCampusCode(admin(adminId), code));
+    }
+
+    @PostMapping("/login-check/new-code")
+    public String randomCampusCode(@SessionAttribute(SessionKeys.USER_ID) Long adminId, RedirectAttributes flash) {
+        return act(flash, "overview", () -> loginCodes.newRandomCode(admin(adminId)));
     }
 
     // ---------- Users ----------
@@ -105,6 +130,12 @@ public class AdminController {
     public String unblock(@SessionAttribute(SessionKeys.USER_ID) Long adminId, @PathVariable Long id,
                           @RequestParam(required = false) String back, RedirectAttributes flash) {
         return act(flash, back, () -> adminService.unblock(admin(adminId), id));
+    }
+
+    @PostMapping("/users/{id}/reset-password")
+    public String resetPassword(@SessionAttribute(SessionKeys.USER_ID) Long adminId, @PathVariable Long id,
+                                @RequestParam(required = false) String back, RedirectAttributes flash) {
+        return act(flash, back, () -> adminService.resetPassword(admin(adminId), id));
     }
 
     // ---------- Channels ----------

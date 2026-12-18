@@ -73,12 +73,13 @@
                 <button class="btn btn--ghost" type="submit">Change password</button>
             </form>
 
-            <!-- 3. Mobile number (owner only, checked with a code) -->
+            <!-- 3. Mobile number (owner only; checked with an SMS code in SMS mode) -->
             <form class="section card" th:action="@{/profile/phone}" th:object="${phoneForm}" method="post" novalidate>
                 <div class="section__head">
                     <div>
                         <h2>Mobile number</h2>
-                        <p>Now <strong class="tabular" th:text="${maskedPhone}">017•••••678</strong>. We'll text a code to the new number first.</p>
+                        <p th:unless="${campusMode}">Now <strong class="tabular" th:text="${maskedPhone}">017•••••678</strong>. We'll text a code to the new number first.</p>
+                        <p th:if="${campusMode}">Now <strong class="tabular" th:text="${maskedPhone}">017•••••678</strong>. Login uses the campus code, so the new number is saved right away.</p>
                     </div>
                 </div>
                 <div class="field" th:classappend="${#fields.hasErrors('phone')} ? 'has-error'">
@@ -86,7 +87,7 @@
                     <input class="input tabular" id="phone" type="tel" th:field="*{phone}" placeholder="01712345678" autocomplete="tel" required>
                     <span class="field-error" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></span>
                 </div>
-                <button class="btn btn--ghost" type="submit">Send code</button>
+                <button class="btn btn--ghost" type="submit" th:text="${campusMode} ? 'Save number' : 'Send code'">Send code</button>
             </form>
         </div>
     </div>

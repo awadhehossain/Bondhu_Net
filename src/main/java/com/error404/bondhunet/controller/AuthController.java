@@ -10,6 +10,7 @@ import com.error404.bondhunet.entity.Theme;
 import com.error404.bondhunet.entity.User;
 import com.error404.bondhunet.service.AuthFlowService;
 import com.error404.bondhunet.service.Departments;
+import com.error404.bondhunet.service.LoginCodeService;
 import com.error404.bondhunet.service.AuthFlowService.VerifyOutcome;
 import com.error404.bondhunet.service.PhoneNumbers;
 import com.error404.bondhunet.service.SmsService;
@@ -32,8 +33,8 @@ import java.util.Optional;
 
 /**
  * Sign-up and login with two-step verification:
- * form (step 1) -> 6-digit code sent by SMS to the user's phone -> /verify (step 2).
- * A university email is still required to create an account.
+ * form (step 1) -> /verify (step 2): the admin's campus code, or a 6-digit code sent by SMS,
+ * whichever the admin chose. A university email is still required to create an account.
  */
 @Controller
 public class AuthController {
@@ -44,14 +45,22 @@ public class AuthController {
     private final AuthFlowService authFlow;
     private final SmsService smsService;
     private final AuthProperties authProps;
+    private final LoginCodeService loginCodes;
 
     public AuthController(UserService userService, ThemeService themeService, AuthFlowService authFlow,
-                          SmsService smsService, AuthProperties authProps) {
+                          SmsService smsService, AuthProperties authProps, LoginCodeService loginCodes) {
         this.userService = userService;
         this.themeService = themeService;
         this.authFlow = authFlow;
         this.smsService = smsService;
         this.authProps = authProps;
+        this.loginCodes = loginCodes;
+    }
+
+    /** Login and sign-up pages mention the campus code, so nobody is surprised by step 2. */
+    @ModelAttribute("campusMode")
+    public boolean campusMode() {
+        return loginCodes.campusMode();
     }
 
     @ModelAttribute("departments")
@@ -241,6 +250,7 @@ public class AuthController {
         }
         model.addAttribute("resendIn", authFlow.secondsUntilResend(pending));
         model.addAttribute("smsEnabled", smsService.isEnabled());
+        model.addAttribute("campusStep", pending.campus());
     }
 
     /** Only allow redirects inside this site, e.g. "/app?channel=general". */

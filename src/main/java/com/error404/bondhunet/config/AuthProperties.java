@@ -5,13 +5,19 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 
 import java.util.Locale;
 
-/** "bondhunet.auth.*" settings: who may register and how the 6-digit codes behave. */
+/**
+ * "bondhunet.auth.*" settings: who may register and how the 6-digit codes behave.
+ * verification and campusCode are only the first-start defaults; after that the admin changes them
+ * in Admin -> Overview (stored in app_settings and shared by sync).
+ */
 @ConfigurationProperties(prefix = "bondhunet.auth")
 public record AuthProperties(
         @DefaultValue("uiu.ac.bd") String emailDomain,
         @DefaultValue("300") long otpTtlSeconds,
         @DefaultValue("30") long resendCooldownSeconds,
-        @DefaultValue("5") int maxAttempts) {
+        @DefaultValue("5") int maxAttempts,
+        @DefaultValue("campus") String verification,
+        @DefaultValue("246810") String campusCode) {
 
     /** True for name@uiu.ac.bd and for department subdomains such as name@bscse.uiu.ac.bd. */
     public boolean isUniversityEmail(String email) {

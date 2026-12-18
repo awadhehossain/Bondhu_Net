@@ -32,11 +32,13 @@ public class AdminService {
     private final MessageRepository messageRepository;
     private final ChannelService channelService;
     private final SmsService smsService;
+    private final UserService userService;
 
     public AdminService(UserRepository userRepository, AuditLogRepository auditLogRepository,
                         ChannelRepository channelRepository, ChannelMemberRepository memberRepository,
                         MessageRepository messageRepository, ChannelService channelService,
-                        SmsService smsService) {
+                        SmsService smsService, UserService userService) {
+        this.userService = userService;
         this.userRepository = userRepository;
         this.auditLogRepository = auditLogRepository;
         this.channelRepository = channelRepository;
@@ -151,6 +153,28 @@ public class AdminService {
         user.setBlockReason(null);
         log(admin, "UNBLOCK_USER", user.getFullName() + " (" + user.getEmail() + ")");
         return user.getFullName() + " can log in again.";
+    }
+
+    /**
+     * Forgot password without SMS: the admin gives the user a temporary password (shown once, here),
+     * and the user must choose a new one when they log in with it.
+     */
+    @Transactional
+    public String resetPassword(User admin, Long userId) {
+        User user = find(userId);
+        if (user.getId().equals(admin.getId())) {
+            throw new NotAllowedException("Change your own password from your profile.");
+        }
+        if (user.isPendingApproval()) {
+            throw new NotAllowedException("Approve or reject " + user.getFullName() + "'s request first.");
+        }
+        String temporary = TemporaryPasswords.generate();
+        userService.setTemporaryPassword(user.getId(), temporary);
+        smsService.sendText(user.getPhone(), "BondhuNet: the admin reset your password. Ask them for the "
+                + "temporary one; you'll choose a new password when you log in.");
+        log(admin, "RESET_PASSWORD", user.getFullName() + " (" + user.getEmail() + ")");
+        return "Temporary password for " + user.getFullName() + ": " + temporary
+                + " . Give it to them yourself. When they log in with it, they must choose a new password.";
     }
 
     private static void checkCanChangeBlock(User admin, User user) {

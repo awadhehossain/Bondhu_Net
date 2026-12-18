@@ -24,7 +24,7 @@ public class LamportClock {
         this.messageRepository = messageRepository;
     }
 
-    /** Continue from the highest clock already stored (messages, removals, channels), so order survives a restart. */
+    /** Continue from the highest clock already stored (messages, removals, channels, settings), so order survives a restart. */
     @PostConstruct
     void init() {
         value.set(messageRepository.findMaxLamportClock());

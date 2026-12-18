@@ -61,4 +61,16 @@ class MergeRulesTest {
         return new SyncMessage("u-1", "general", "Rafi", "221", "STUDENT", A, "CHAT", deleted ? "" : "hi",
                 lamport, 1L, deleted, deleted ? "Rafi" : null, deleted ? B : null, deleted ? 20L : null, null);
     }
+
+    @Test
+    void onlyKnownSettingsWithValidValuesAreAccepted() {
+        assertTrue(MergeRules.validSetting("auth.mode", "SMS"));
+        assertTrue(MergeRules.validSetting("auth.mode", "CAMPUS_CODE"));
+        assertFalse(MergeRules.validSetting("auth.mode", "OFF"));
+        assertTrue(MergeRules.validSetting("auth.campus_code", "048213"));
+        assertFalse(MergeRules.validSetting("auth.campus_code", "12345"));
+        assertFalse(MergeRules.validSetting("auth.campus_code", "abcdef"));
+        assertFalse(MergeRules.validSetting("admin.password", "123456"));
+        assertFalse(MergeRules.validSetting(null, "1"));
+    }
 }

@@ -117,7 +117,7 @@ public class ApiController {
 
     // ---------- Two-step verification (sign-up and login) ----------
 
-    /** Step 2: checks the 6-digit code from the email. Public: the user isn't logged in yet. */
+    /** Step 2: checks the 6-digit code (campus code or SMS code). Public: the user isn't logged in yet. */
     @PostMapping("/otp/verify")
     public CodeResponse verifyCode(@RequestBody CodeRequest body, HttpServletRequest request,
                                    HttpServletResponse response) {
@@ -138,6 +138,7 @@ public class ApiController {
             case WAIT -> new ResendResponse("wait", outcome.retryInSeconds(),
                     "Please wait a few seconds before asking again.");
             case NO_SESSION -> new ResendResponse("no_session", 0, "Your sign-in timed out. Please start again.");
+            case NOT_NEEDED -> new ResendResponse("not_needed", 0, "Nothing is sent: use the campus code from your admin.");
         };
     }
 

@@ -34,6 +34,49 @@
         <div class="mini-stat card"><span class="mini-stat__value" th:text="${stats.peersOnline()}">0</span><span class="mini-stat__label">Laptops online</span></div>
     </section>
 
+    <!-- The second login step for everyone: the admin's campus code or an SMS code -->
+    <section class="section card" aria-labelledby="login-check-title">
+        <div class="section__head">
+            <div>
+                <h2 id="login-check-title">Login check</h2>
+                <p>The step after the password, for every sign-up and login. A change here reaches the other laptops with the next sync.</p>
+            </div>
+        </div>
+        <div class="login-check">
+            <form class="login-check__modes" th:action="@{/admin/login-check/mode}" method="post">
+                <label class="login-check__mode" th:each="m : ${modes}" th:classappend="${m == login.mode()} ? 'is-on'">
+                    <input type="radio" name="mode" th:value="${m}" th:checked="${m == login.mode()}">
+                    <span>
+                        <strong th:text="${m.label}">Campus code</strong>
+                        <small class="muted" th:text="${m.description}">Everyone types the same code.</small>
+                    </span>
+                </label>
+                <button class="btn btn--ghost btn--tiny" type="submit">Save choice</button>
+            </form>
+
+            <div class="login-check__code" th:classappend="${!login.campusMode()} ? 'is-off'">
+                <span class="label-sm">Campus code <span class="muted" th:unless="${login.campusMode()}">(not in use while SMS is on)</span></span>
+                <span class="login-check__value tabular" th:text="${login.campusCode()}">246810</span>
+                <div class="actions">
+                    <form class="inline-form" th:action="@{/admin/login-check/code}" method="post">
+                        <label class="sr-only" for="campus-code">New campus code</label>
+                        <input class="input input--small tabular login-check__input" id="campus-code" name="code"
+                               inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6 digits" required>
+                        <button class="btn btn--ghost btn--tiny" type="submit">Set code</button>
+                    </form>
+                    <form th:action="@{/admin/login-check/new-code}" method="post">
+                        <button class="btn btn--ghost btn--tiny" type="submit">New random code</button>
+                    </form>
+                </div>
+                <p class="login-check__meta muted">
+                    Share it in class or on the notice board. A new code stops the old one at once.
+                    <span th:if="${login.updatedBy() != null}"
+                          th:text="'Last changed by ' + ${login.updatedBy()} + ', ' + ${#temporals.format(login.updatedAt(), 'd MMM, HH:mm')} + '.'">Last changed by Admin.</span>
+                </p>
+            </div>
+        </div>
+    </section>
+
     <!-- Teacher / CR sign-ups waiting for the admin -->
     <section class="section card" aria-labelledby="pending-title">
         <div class="section__head">

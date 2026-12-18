@@ -11,7 +11,8 @@
     <section class="auth__card card">
         <div class="auth__badge"><svg class="pixel-icon" data-pixel="logo" aria-hidden="true"></svg></div>
         <h1 class="auth__title">Join the campus mesh</h1>
-        <p class="auth__subtitle muted">Sign up with your university email and mobile number. We'll text a 6-digit code to your phone to confirm it's you.</p>
+        <p class="auth__subtitle muted" th:unless="${campusMode}">Sign up with your university email and mobile number. We'll text a 6-digit code to your phone to confirm it's you.</p>
+        <p class="auth__subtitle muted" th:if="${campusMode}">Sign up with your university email and mobile number. Next you'll type the 6-digit campus code from your admin.</p>
 
         <form th:action="@{/register}" th:object="${form}" method="post" novalidate>
             <div class="field" th:classappend="${#fields.hasErrors('fullName')} ? 'has-error'">

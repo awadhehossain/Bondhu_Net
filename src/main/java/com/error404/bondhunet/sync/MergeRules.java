@@ -48,6 +48,21 @@ public final class MergeRules {
     }
 
     /**
+     * Admin settings that may arrive by sync, and what a valid value looks like. Anything else is
+     * ignored, so a broken or newer peer can't write junk into app_settings.
+     */
+    public static boolean validSetting(String key, String value) {
+        if (key == null || value == null) {
+            return false;
+        }
+        return switch (key) {
+            case "auth.mode" -> value.equals("CAMPUS_CODE") || value.equals("SMS");
+            case "auth.campus_code" -> value.matches("\\d{6}");
+            default -> false;
+        };
+    }
+
+    /**
      * @param exists               a message with this UUID is already stored here
      * @param localDeleted         ...and it is already a tombstone
      * @param channelDeleted       its channel is deleted here

@@ -10,9 +10,12 @@
 <main class="join">
     <section class="join__card card" data-join>
         <span class="tag verify__step" th:text="'Step 2 of 2 · ' + ${stepLabel}">Step 2 of 2</span>
-        <h1 class="join__title" data-join-title id="verify-title">Check your phone</h1>
-        <p class="join__subtitle muted" data-join-subtitle>
+        <h1 class="join__title" data-join-title id="verify-title" th:text="${campusStep} ? 'Enter the campus code' : 'Check your phone'">Check your phone</h1>
+        <p class="join__subtitle muted" data-join-subtitle th:unless="${campusStep}">
             We sent a 6-digit code by SMS to <strong class="verify__email" th:text="${maskedPhone}">017•••••678</strong>
+        </p>
+        <p class="join__subtitle muted" data-join-subtitle th:if="${campusStep}">
+            Type the 6-digit campus code your admin shared. Everyone on campus uses the same one.
         </p>
 
         <form th:action="@{/verify}" method="post" autocomplete="off"
@@ -46,17 +49,20 @@
             <a class="btn btn--primary join__continue" href="/app" data-join-continue hidden>Continue</a>
         </form>
 
-        <!-- "Resend code in 0:29" pill from the reference video -->
-        <button type="button" class="ring-pill resend" data-resend th:attr="data-seconds=${resendIn}" disabled>
+        <!-- "Resend code in 0:29" pill from the reference video (SMS codes only) -->
+        <button type="button" class="ring-pill resend" data-resend th:attr="data-seconds=${resendIn}" disabled
+                th:unless="${campusStep}">
             <svg viewBox="0 0 20 20" aria-hidden="true">
                 <circle class="ring-track" cx="10" cy="10" r="8"></circle>
                 <circle class="ring-value" cx="10" cy="10" r="8" stroke-dasharray="50.27" stroke-dashoffset="0"></circle>
             </svg>
             <span data-resend-label>Resend code</span>
         </button>
-        <p class="verify__note muted" role="status" aria-live="polite" data-resend-status></p>
+        <p class="verify__note muted" role="status" aria-live="polite" data-resend-status th:unless="${campusStep}"></p>
 
-        <p class="verify__dev" th:unless="${smsEnabled}">
+        <p class="verify__note muted" th:if="${campusStep}">Don't have it? Ask your admin, teacher or CR.</p>
+
+        <p class="verify__dev" th:if="${!smsEnabled and !campusStep}">
             SMS is off on this laptop (dev mode), so the code is printed in the app's console.
         </p>
     </section>

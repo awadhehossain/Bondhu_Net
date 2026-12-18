@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Only university addresses may create an account. */
 class AuthPropertiesTest {
 
-    private final AuthProperties auth = new AuthProperties("uiu.ac.bd", 300, 30, 5);
+    private final AuthProperties auth = new AuthProperties("uiu.ac.bd", 300, 30, 5, "campus", "246810");
 
     @Test
     void acceptsUniversityAndDepartmentAddresses() {

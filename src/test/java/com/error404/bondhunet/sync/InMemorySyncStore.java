@@ -17,6 +17,7 @@ class InMemorySyncStore implements SyncStore {
     final String nodeId;
     private final Map<String, SyncChannel> channels = new HashMap<>();
     private final Map<String, SyncMessage> messages = new HashMap<>();
+    private final Map<String, SyncSetting> settings = new HashMap<>();
     private long clock;
 
     InMemorySyncStore(String nodeId) {
@@ -52,6 +53,16 @@ class InMemorySyncStore implements SyncStore {
         return uuid;
     }
 
+    synchronized void setSetting(String key, String value) {
+        settings.put(key, new SyncSetting(key, value, "Admin of " + nodeId.substring(0, 4),
+                System.currentTimeMillis(), nodeId, ++clock));
+    }
+
+    synchronized String setting(String key) {
+        SyncSetting st = settings.get(key);
+        return st == null ? null : st.value();
+    }
+
     synchronized void remove(String uuid) {
         SyncMessage m = messages.get(uuid);
         messages.put(uuid, tombstone(m, "Remover", nodeId, ++clock));
@@ -66,6 +77,9 @@ class InMemorySyncStore implements SyncStore {
             if (!SyncIds.PLACEHOLDER_ORIGIN.equals(c.originNodeId())) {
                 s.merge(c.originNodeId(), c.lamport(), Math::max);
             }
+        }
+        for (SyncSetting st : settings.values()) {
+            s.merge(st.originNodeId(), st.lamport(), Math::max);
         }
         for (SyncMessage m : messages.values()) {
             s.merge(m.originNodeId(), m.lamport(), Math::max);
@@ -94,7 +108,13 @@ class InMemorySyncStore implements SyncStore {
             }
         }
         ms.sort(Comparator.comparingLong(SyncMessage::lamport));
-        return new SyncBatch(chs, ms);
+        List<SyncSetting> sts = new ArrayList<>();
+        for (SyncSetting st : settings.values()) {
+            if (MergeRules.peerLacks(st.originNodeId(), st.lamport(), peer)) {
+                sts.add(st);
+            }
+        }
+        return new SyncBatch(chs, ms, sts);
     }
 
     @Override
@@ -147,7 +167,17 @@ class InMemorySyncStore implements SyncStore {
                 default -> { }
             }
         }
-        return new ApplyResult(chCount, added, removed);
+        int stCount = 0;
+        for (SyncSetting in : batch.settings()) {
+            observe(in.lamport());
+            SyncSetting local = settings.get(in.key());
+            if (MergeRules.validSetting(in.key(), in.value()) && (local == null
+                    || MergeRules.channelWins(in.lamport(), in.originNodeId(), local.lamport(), local.originNodeId()))) {
+                settings.put(in.key(), in);
+                stCount++;
+            }
+        }
+        return new ApplyResult(chCount, added, removed, stCount);
     }
 
     // ---------- for checks ----------
@@ -158,6 +188,7 @@ class InMemorySyncStore implements SyncStore {
         channels.values().forEach(c -> sorted.put("channel " + c.name(),
                 (c.deleted() ? "DELETED " : "") + (c.privateChannel() ? "private " + c.joinCode() : "public")
                         + " v" + c.lamport() + "@" + c.originNodeId().substring(0, 4)));
+        settings.values().forEach(st -> sorted.put("setting " + st.key(), st.value() + " v" + st.lamport()));
         messages.values().forEach(m -> sorted.put("message " + m.uuid(),
                 m.channel() + " " + (m.deleted() ? "REMOVED" : m.content()) + " L" + m.lamport()));
         return sorted.toString();

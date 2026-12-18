@@ -63,6 +63,8 @@ public class JdbcSyncStore implements SyncStore {
                     SELECT deleted_origin_node_id, deleted_lamport FROM messages WHERE deleted_origin_node_id IS NOT NULL
                     UNION ALL
                     SELECT origin_node_id, lamport_clock FROM channels WHERE origin_node_id IS NOT NULL
+                    UNION ALL
+                    SELECT origin_node_id, lamport_clock FROM app_settings WHERE origin_node_id IS NOT NULL
                 ) t
                 WHERE origin <> ?
                 GROUP BY origin
@@ -104,7 +106,13 @@ public class JdbcSyncStore implements SyncStore {
             List<SyncMessage> sorted = new ArrayList<>(messages.values());
             sorted.sort(Comparator.comparingLong(SyncMessage::lamport));
             channels.sort(Comparator.comparingLong(SyncChannel::lamport));
-            return new SyncBatch(channels, sorted);
+            List<SyncSetting> settings = new ArrayList<>();
+            for (SyncSetting st : allSettings(c)) {
+                if (MergeRules.peerLacks(st.originNodeId(), st.lamport(), peerSummary)) {
+                    settings.add(st);
+                }
+            }
+            return new SyncBatch(channels, sorted, settings);
         } catch (SQLException e) {
             throw new IllegalStateException("Couldn't read data to sync: " + e.getMessage(), e);
         }
@@ -124,6 +132,21 @@ public class JdbcSyncStore implements SyncStore {
                     list.add(new SyncChannel(rs.getString(1), rs.getString(2), rs.getBoolean(3), rs.getString(4),
                             millis(rs.getTimestamp(5)), rs.getBoolean(6), rs.getLong(7), rs.getString(8), rs.getLong(9)));
                 }
+            }
+        }
+        return list;
+    }
+
+    private List<SyncSetting> allSettings(Connection c) throws SQLException {
+        String sql = """
+                SELECT setting_key, setting_value, updated_by_name, updated_at, origin_node_id, lamport_clock
+                FROM app_settings WHERE origin_node_id IS NOT NULL
+                """;
+        List<SyncSetting> list = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(new SyncSetting(rs.getString(1), rs.getString(2), rs.getString(3),
+                        millis(rs.getTimestamp(4)), rs.getString(5), rs.getLong(6)));
             }
         }
         return list;
@@ -182,8 +205,15 @@ public class JdbcSyncStore implements SyncStore {
                         clock.accept(m.deletedLamport());
                     }
                 }
+                int settings = 0;
+                for (SyncSetting st : batch.settings()) {
+                    if (applySetting(c, st)) {
+                        settings++;
+                    }
+                    clock.accept(st.lamport());
+                }
                 c.commit();
-                return new ApplyResult(channels, added, removed);
+                return new ApplyResult(channels, added, removed, settings);
             } catch (SQLException | RuntimeException e) {
                 c.rollback();
                 throw e;
@@ -273,6 +303,56 @@ public class JdbcSyncStore implements SyncStore {
                 ps.setLong(1, id);
                 ps.executeUpdate();
             }
+        }
+        return true;
+    }
+
+    /** Last writer wins, like channels. Only known settings with valid values are stored. */
+    private boolean applySetting(Connection c, SyncSetting in) throws SQLException {
+        if (!MergeRules.validSetting(in.key(), in.value())) {
+            log.warn("Ignored setting {} from sync: unknown or invalid", in.key());
+            return false;
+        }
+        boolean exists = false;
+        long localLamport = 0;
+        String localOrigin = null;
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT lamport_clock, origin_node_id FROM app_settings WHERE setting_key = ? FOR UPDATE")) {
+            ps.setString(1, in.key());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    exists = true;
+                    localLamport = rs.getLong(1);
+                    localOrigin = rs.getString(2);
+                }
+            }
+        }
+        if (exists && !MergeRules.channelWins(in.lamport(), in.originNodeId(), localLamport, localOrigin)) {
+            return false;
+        }
+        String sql = exists
+                ? """
+                  UPDATE app_settings SET setting_value = ?, updated_by_name = ?, updated_at = ?,
+                         origin_node_id = ?, lamport_clock = ? WHERE setting_key = ?
+                  """
+                : """
+                  INSERT INTO app_settings (setting_value, updated_by_name, updated_at, origin_node_id,
+                                            lamport_clock, setting_key)
+                  VALUES (?, ?, ?, ?, ?, ?)
+                  """;
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, in.value());
+            ps.setString(2, in.updatedByName());
+            ps.setTimestamp(3, new Timestamp(in.updatedAt() > 0 ? in.updatedAt() : System.currentTimeMillis()));
+            ps.setString(4, in.originNodeId());
+            ps.setLong(5, in.lamport());
+            ps.setString(6, in.key());
+            ps.executeUpdate();
+        }
+        if (in.key().equals("auth.campus_code")) {
+            log.info("Campus code changed on another laptop (by {}); it is now {}", in.updatedByName(), in.value());
+        } else {
+            log.info("Login check changed on another laptop (by {}): {}", in.updatedByName(), in.value());
         }
         return true;
     }

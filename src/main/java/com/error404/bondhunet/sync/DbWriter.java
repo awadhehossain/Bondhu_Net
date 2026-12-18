@@ -22,7 +22,7 @@ public class DbWriter {
 
     private static final Logger log = LoggerFactory.getLogger(DbWriter.class);
     private static final int MAX_REMEMBERED = 100_000;
-    private static final SyncBatch STOP = new SyncBatch(List.of(), List.of());
+    private static final SyncBatch STOP = SyncBatch.empty();
 
     private final SyncStore store;
     private final Consumer<SyncStore.ApplyResult> onApplied;
@@ -67,12 +67,12 @@ public class DbWriter {
             seen.clear(); // MySQL's UNIQUE key on message_uuid still stops duplicates
         }
         List<SyncMessage> fresh = new ArrayList<>();
-        for (SyncMessage m : batch.messages() == null ? List.<SyncMessage>of() : batch.messages()) {
+        for (SyncMessage m : batch.messages()) {
             if (seen.putIfAbsent(key(m), Boolean.TRUE) == null) {
                 fresh.add(m);
             }
         }
-        SyncBatch filtered = new SyncBatch(batch.channels() == null ? List.of() : batch.channels(), fresh);
+        SyncBatch filtered = new SyncBatch(batch.channels(), fresh, batch.settings());
         if (filtered.isEmpty()) {
             return;
         }

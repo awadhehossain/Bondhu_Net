@@ -300,3 +300,45 @@
   .panel__head { align-items: flex-start; }
   .tabs { width: 100%; overflow-x: auto; }
 }
+
+/* ---------- Admin overview: login check (campus code or SMS code) ---------- */
+.login-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.login-check__modes { display: grid; gap: 10px; justify-items: start; margin: 0; }
+.login-check__mode {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--tile);
+  cursor: pointer;
+  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+.login-check__mode:hover { background: var(--tile-hover); }
+.login-check__mode.is-on { border-color: var(--accent); background: var(--accent-soft); }
+.login-check__mode input { margin-top: 3px; accent-color: var(--accent); }
+.login-check__mode span { display: grid; gap: 2px; }
+.login-check__mode strong { font-size: 14px; }
+.login-check__mode small { font-size: 12.5px; line-height: 1.45; }
+.login-check__code {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--tile);
+}
+.login-check__code.is-off { opacity: .6; }
+.login-check__value { font-size: 30px; font-weight: 700; letter-spacing: .18em; color: var(--accent); }
+.login-check__input { width: 110px; letter-spacing: .12em; }
+.login-check__meta { margin: 0; font-size: 12.5px; line-height: 1.5; }
+@media (max-width: 760px) {
+  .login-check { grid-template-columns: 1fr; }
+}

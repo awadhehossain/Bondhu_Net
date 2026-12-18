@@ -11,7 +11,8 @@
     <section class="auth__card auth__card--narrow card" th:classappend="${loginError != null} ? 'shake'">
         <div class="auth__badge"><svg class="pixel-icon" data-pixel="logo" aria-hidden="true"></svg></div>
         <h1 class="auth__title">Welcome back</h1>
-        <p class="auth__subtitle muted">Step 1 of 2: your email and password. Then we'll text a 6-digit code to your phone.</p>
+        <p class="auth__subtitle muted" th:unless="${campusMode}">Step 1 of 2: your email and password. Then we'll text a 6-digit code to your phone.</p>
+        <p class="auth__subtitle muted" th:if="${campusMode}">Step 1 of 2: your email and password. Then the 6-digit campus code from your admin.</p>
 
         <div class="alert alert--error" role="alert" th:if="${loginError != null}">
             <div>

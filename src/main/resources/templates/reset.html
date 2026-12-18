@@ -11,7 +11,8 @@
     <section class="auth__card auth__card--narrow card">
         <div class="auth__badge"><svg class="pixel-icon" data-pixel="lock" aria-hidden="true"></svg></div>
         <h1 class="auth__title">Choose a new password</h1>
-        <p class="auth__subtitle muted">Your code was right. Pick a password with at least 8 characters.</p>
+        <p class="auth__subtitle muted" th:unless="${forced}">Your code was right. Pick a password with at least 8 characters.</p>
+        <p class="auth__subtitle muted" th:if="${forced}">The admin reset your password, so the temporary one works only this once. Pick your own, with at least 8 characters, to finish logging in.</p>
 
         <form th:action="@{/reset-password}" th:object="${form}" method="post" novalidate>
             <div class="field" th:classappend="${#fields.hasErrors('password')} ? 'has-error'">

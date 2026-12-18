@@ -13,9 +13,10 @@ import java.util.Optional;
 
 /**
  * Two-step verification for sign-up and login.
- *   Step 1: the form is checked, a 6-digit code is sent by SMS to the user's phone,
- *           and a PendingAuth goes into the session.
+ *   Step 1: the form is checked and a PendingAuth goes into the session. In SMS mode a 6-digit code is
+ *           texted to the user's phone; in campus-code mode nothing is sent (everyone uses the admin's code).
  *   Step 2: the code is checked. Only then is the account created (sign-up) or the session started (login).
+ * Forgot password and phone changes always use SMS codes; in campus-code mode the admin resets passwords.
  */
 @Service
 public class AuthFlowService {
@@ -34,17 +35,22 @@ public class AuthFlowService {
         }
     }
 
-    public enum ResendStatus { SENT, WAIT, NO_SESSION }
+    public enum ResendStatus { SENT, WAIT, NO_SESSION, NOT_NEEDED }
 
     public record ResendOutcome(ResendStatus status, long retryInSeconds) {
     }
 
     private final OtpService otpService;
     private final UserService userService;
+    private final LoginCodeService loginCodes;
+    private final int maxCampusTries;
 
-    public AuthFlowService(OtpService otpService, UserService userService) {
+    public AuthFlowService(OtpService otpService, UserService userService, LoginCodeService loginCodes,
+                           com.error404.bondhunet.config.AuthProperties props) {
         this.otpService = otpService;
         this.userService = userService;
+        this.loginCodes = loginCodes;
+        this.maxCampusTries = props.maxAttempts();
     }
 
     // ---------- Step 1 ----------
@@ -60,28 +66,35 @@ public class AuthFlowService {
                 form.getRole(),
                 userService.hashPassword(form.getPassword()),
                 theme);
-        session.setAttribute(PENDING_KEY, pending);
-        otpService.issue(pending.email(), pending.phone(), pending.purpose());
+        begin(pending, session, true);
     }
 
     public void startLogin(User user, String next, HttpSession session) {
-        PendingAuth pending = PendingAuth.login(user.getId(), user.getEmail(), user.getPhone(), next);
+        begin(PendingAuth.login(user.getId(), user.getEmail(), user.getPhone(), next), session, true);
+    }
+
+    /**
+     * Saves step 1 in the session. Sign-up and login use the campus code when the admin chose it;
+     * otherwise (and always for password reset and phone change) a code is texted.
+     */
+    private void begin(PendingAuth pending, HttpSession session, boolean campusAllowed) {
+        session.removeAttribute(SessionKeys.CAMPUS_TRIES);
+        if (campusAllowed && loginCodes.campusMode()) {
+            session.setAttribute(PENDING_KEY, pending.withCampusCode());
+            return;
+        }
         session.setAttribute(PENDING_KEY, pending);
         otpService.issue(pending.email(), pending.phone(), pending.purpose());
     }
 
     /** Forgot password: a code to the phone on the account. Nobody is logged in yet. */
     public void startPasswordReset(User user, HttpSession session) {
-        PendingAuth pending = PendingAuth.resetPassword(user.getId(), user.getEmail(), user.getPhone());
-        session.setAttribute(PENDING_KEY, pending);
-        otpService.issue(pending.email(), pending.phone(), pending.purpose());
+        begin(PendingAuth.resetPassword(user.getId(), user.getEmail(), user.getPhone()), session, false);
     }
 
     /** Logged-in user wants a new mobile number: the code goes to the NEW number. */
     public void startPhoneChange(User user, String newPhone, HttpSession session) {
-        PendingAuth pending = PendingAuth.changePhone(user.getId(), user.getEmail(), newPhone);
-        session.setAttribute(PENDING_KEY, pending);
-        otpService.issue(pending.email(), pending.phone(), pending.purpose());
+        begin(PendingAuth.changePhone(user.getId(), user.getEmail(), newPhone), session, false);
     }
 
     public Optional<PendingAuth> pending(HttpSession session) {
@@ -92,6 +105,9 @@ public class AuthFlowService {
     }
 
     public long secondsUntilResend(PendingAuth pending) {
+        if (pending.campus()) {
+            return 0;
+        }
         return otpService.secondsUntilResend(pending.email(), pending.purpose());
     }
 
@@ -105,16 +121,16 @@ public class AuthFlowService {
         }
         PendingAuth pending = found.get();
 
-        OtpService.Result result = otpService.verify(pending.email(), pending.purpose(), code);
-        switch (result) {
-            case INVALID:
-                return fail(Status.INVALID, "That code didn't match. Try again.", null);
-            case EXPIRED:
-                return fail(Status.EXPIRED, "This code has expired. Tap Resend for a new one.", null);
-            case LOCKED:
-                return fail(Status.LOCKED, "Too many wrong tries. Tap Resend for a new code.", null);
-            default:
-                break; // VERIFIED
+        if (pending.campus()) {
+            VerifyOutcome wrong = checkCampusCode(pending, session, code);
+            if (wrong != null) {
+                return wrong;
+            }
+        } else {
+            VerifyOutcome wrong = checkSmsCode(pending, code);
+            if (wrong != null) {
+                return wrong;
+            }
         }
 
         switch (pending.purpose()) {
@@ -125,7 +141,44 @@ public class AuthFlowService {
             default:
                 break; // REGISTER or LOGIN below
         }
+        return finishSignIn(pending, request, session);
+    }
 
+    private VerifyOutcome checkSmsCode(PendingAuth pending, String code) {
+        OtpService.Result result = otpService.verify(pending.email(), pending.purpose(), code);
+        switch (result) {
+            case INVALID:
+                return fail(Status.INVALID, "That code didn't match. Try again.", null);
+            case EXPIRED:
+                return fail(Status.EXPIRED, "This code has expired. Tap Resend for a new one.", null);
+            case LOCKED:
+                return fail(Status.LOCKED, "Too many wrong tries. Tap Resend for a new code.", null);
+            default:
+                return null; // VERIFIED
+        }
+    }
+
+    /** null when the campus code is right; after too many wrong tries the user starts step 1 again. */
+    private VerifyOutcome checkCampusCode(PendingAuth pending, HttpSession session, String code) {
+        if (loginCodes.matches(code)) {
+            session.removeAttribute(SessionKeys.CAMPUS_TRIES);
+            return null;
+        }
+        int tries = session.getAttribute(SessionKeys.CAMPUS_TRIES) instanceof Integer n ? n + 1 : 1;
+        if (tries >= maxCampusTries) {
+            session.removeAttribute(PENDING_KEY);
+            session.removeAttribute(SessionKeys.CAMPUS_TRIES);
+            return fail(Status.LOCKED, "Too many wrong tries. Please start again.",
+                    pending.isRegister() ? "/register" : "/login");
+        }
+        session.setAttribute(SessionKeys.CAMPUS_TRIES, tries);
+        int left = maxCampusTries - tries;
+        return fail(Status.INVALID, "That isn't the campus code. " + left + (left == 1 ? " try" : " tries")
+                + " left.", null);
+    }
+
+    /** Sign-up or login passed step 2. */
+    private VerifyOutcome finishSignIn(PendingAuth pending, HttpServletRequest request, HttpSession session) {
         User user;
         String subtitle;
         String redirect;
@@ -159,6 +212,15 @@ public class AuthFlowService {
 
         session.removeAttribute(PENDING_KEY);
         request.changeSessionId(); // new session id after login stops session-fixation attacks
+        if (user.isMustChangePassword()) {
+            // The admin reset this password: a new one first, then the user is logged in
+            session.setAttribute(SessionKeys.RESET_USER_ID, user.getId());
+            session.setAttribute(SessionKeys.RESET_UNTIL, System.currentTimeMillis() + RESET_WINDOW_MS);
+            session.setAttribute(SessionKeys.RESET_FORCED, Boolean.TRUE);
+            return new VerifyOutcome(Status.VERIFIED, "One more step",
+                    "The admin reset your password. Choose a new one to finish logging in.",
+                    "/reset-password", null, user.getTheme());
+        }
         session.setAttribute(SessionKeys.USER_ID, user.getId());
         return new VerifyOutcome(Status.VERIFIED, "You're verified", subtitle, redirect, null, user.getTheme());
     }
@@ -169,6 +231,9 @@ public class AuthFlowService {
             return new ResendOutcome(ResendStatus.NO_SESSION, 0);
         }
         PendingAuth pending = found.get();
+        if (pending.campus()) {
+            return new ResendOutcome(ResendStatus.NOT_NEEDED, 0);
+        }
         OtpService.IssueResult result = otpService.issue(pending.email(), pending.phone(), pending.purpose());
         return new ResendOutcome(result.sent() ? ResendStatus.SENT : ResendStatus.WAIT, result.retryInSeconds());
     }

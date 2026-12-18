@@ -66,6 +66,10 @@ public class User {
     private String blockReason;
 
     @Enumerated(EnumType.STRING)
+    /** The admin reset the password: the user must choose a new one at the next login. */
+    @Column(name = "must_change_password", nullable = false)
+    private boolean mustChangePassword;
+
     @Column(nullable = false)
     private Theme theme = Theme.DARK;
 
@@ -145,6 +149,9 @@ public class User {
 
     /** True while a Teacher or CR request waits for an admin. */
     public boolean isPendingApproval() { return requestedRole != null; }
+
+    public boolean isMustChangePassword() { return mustChangePassword; }
+    public void setMustChangePassword(boolean mustChangePassword) { this.mustChangePassword = mustChangePassword; }
 
     public boolean isAdmin() { return role == Role.ADMIN; }
 

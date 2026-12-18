@@ -14,9 +14,9 @@ public interface SyncStore {
     /** Stores a batch that arrived by sync, following {@link MergeRules}. Called only by the DbWriter thread. */
     ApplyResult apply(SyncBatch batch);
 
-    record ApplyResult(int channels, int messagesAdded, int messagesRemoved) {
+    record ApplyResult(int channels, int messagesAdded, int messagesRemoved, int settings) {
         public int total() {
-            return channels + messagesAdded + messagesRemoved;
+            return channels + messagesAdded + messagesRemoved + settings;
         }
     }
 }

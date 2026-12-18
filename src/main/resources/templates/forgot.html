@@ -11,13 +11,24 @@
     <section class="auth__card auth__card--narrow card">
         <div class="auth__badge"><svg class="pixel-icon" data-pixel="lock" aria-hidden="true"></svg></div>
         <h1 class="auth__title">Forgot your password?</h1>
-        <p class="auth__subtitle muted">Enter your university email. We'll text a 6-digit code to the phone on your account.</p>
+        <p class="auth__subtitle muted" th:unless="${campusMode}">Enter your university email. We'll text a 6-digit code to the phone on your account.</p>
 
         <div class="alert alert--error" role="alert" th:if="${formError != null}" th:text="${formError}">
             That reset took too long.
         </div>
 
-        <form th:action="@{/forgot-password}" th:object="${form}" method="post" novalidate>
+        <!-- Campus-code mode: no SMS, so the admin resets it -->
+        <th:block th:if="${campusMode}">
+            <p class="auth__subtitle muted">This campus logs in with a campus code instead of SMS, so we can't text you a reset code.</p>
+            <ol class="forgot__steps">
+                <li>Ask an admin to reset your password. They'll give you a temporary one.</li>
+                <li>Log in with your email, the temporary password and the campus code.</li>
+                <li>Choose your own new password. You're in.</li>
+            </ol>
+            <a class="btn btn--primary btn--block" th:href="@{/login}">Back to login</a>
+        </th:block>
+
+        <form th:unless="${campusMode}" th:action="@{/forgot-password}" th:object="${form}" method="post" novalidate>
             <div class="field" th:classappend="${#fields.hasErrors('email')} ? 'has-error'">
                 <label for="email">University email</label>
                 <input class="input" id="email" type="email" th:field="*{email}"
@@ -27,7 +38,7 @@
             <button class="btn btn--primary btn--block" type="submit">Send code</button>
         </form>
 
-        <p class="auth__switch muted">Remembered it? <a th:href="@{/login}">Back to login</a></p>
+        <p class="auth__switch muted" th:unless="${campusMode}">No access to that phone? Ask an admin to reset it. · <a th:href="@{/login}">Back to login</a></p>
     </section>
 </main>
 

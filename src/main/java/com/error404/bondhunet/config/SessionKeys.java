@@ -13,6 +13,12 @@ public final class SessionKeys {
     public static final String RESET_USER_ID = "resetUid";
     public static final String RESET_UNTIL = "resetUntil";
 
+    /** Set with the two above when the admin reset the password: after the new one, the user is logged in. */
+    public static final String RESET_FORCED = "resetForced";
+
+    /** Wrong campus-code tries in this sign-up or login; too many and the user must start again. */
+    public static final String CAMPUS_TRIES = "campusTries";
+
     /** One-time message for the login page: why the admin blocked the account that was just logged out. */
     public static final String BLOCKED_REASON = "blockedReason";
 

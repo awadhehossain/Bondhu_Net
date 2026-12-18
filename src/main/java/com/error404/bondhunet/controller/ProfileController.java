@@ -41,8 +41,11 @@ public class ProfileController {
     private final UserService userService;
     private final ProfileService profileService;
     private final AuthFlowService authFlow;
+    private final com.error404.bondhunet.service.LoginCodeService loginCodes;
 
-    public ProfileController(UserService userService, ProfileService profileService, AuthFlowService authFlow) {
+    public ProfileController(UserService userService, ProfileService profileService, AuthFlowService authFlow,
+                             com.error404.bondhunet.service.LoginCodeService loginCodes) {
+        this.loginCodes = loginCodes;
         this.userService = userService;
         this.profileService = profileService;
         this.authFlow = authFlow;
@@ -154,11 +157,14 @@ public class ProfileController {
         return editView(me, me, model);
     }
 
-    /** A new number is saved only after the 6-digit code sent TO that number is typed on /verify. */
+    /**
+     * SMS mode: a new number is saved only after the 6-digit code sent TO that number is typed on /verify.
+     * Campus-code mode: no SMS is sent, so the number is saved right away.
+     */
     @PostMapping("/profile/phone")
     public String changePhone(@SessionAttribute(SessionKeys.USER_ID) Long userId,
                               @Valid @ModelAttribute("phoneForm") PasswordForms.Phone form, BindingResult errors,
-                              Model model, HttpServletRequest request) {
+                              Model model, HttpServletRequest request, RedirectAttributes redirect) {
         User me = viewer(userId);
         String phone = PhoneNumbers.normalize(form.getPhone());
         if (!errors.hasErrors()) {
@@ -172,6 +178,11 @@ public class ProfileController {
         }
         if (errors.hasErrors()) {
             return editView(me, me, model);
+        }
+        if (loginCodes.campusMode()) {
+            userService.changePhone(me.getId(), phone);
+            redirect.addFlashAttribute("notice", "Mobile number saved: " + PhoneNumbers.mask(phone) + ".");
+            return "redirect:/users/" + me.getId();
         }
         authFlow.startPhoneChange(me, phone, request.getSession());
         return "redirect:/verify";
@@ -198,6 +209,7 @@ public class ProfileController {
         model.addAttribute("isMe", isMe);
         model.addAttribute("departments", departments);
         model.addAttribute("maskedPhone", PhoneNumbers.mask(target.getPhone()));
+        model.addAttribute("campusMode", loginCodes.campusMode());
         return "profile-edit";
     }
 

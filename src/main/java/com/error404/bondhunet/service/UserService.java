@@ -127,10 +127,20 @@ public class UserService {
     public User changePassword(Long userId, String rawPassword) {
         User user = userRepository.findById(userId).orElseThrow();
         user.setPasswordHash(passwordEncoder.encode(rawPassword));
+        user.setMustChangePassword(false);
         return user;
     }
 
-    /** Saves a new mobile number after its 6-digit code was verified. */
+    /** Admin reset: a temporary password that works for one login, then the user must choose their own. */
+    @Transactional
+    public User setTemporaryPassword(Long userId, String rawPassword) {
+        User user = userRepository.findById(userId).orElseThrow();
+        user.setPasswordHash(passwordEncoder.encode(rawPassword));
+        user.setMustChangePassword(true);
+        return user;
+    }
+
+    /** Saves a new mobile number (after its SMS code was verified, or directly in campus-code mode). */
     @Transactional
     public User changePhone(Long userId, String phone) {
         User user = userRepository.findById(userId).orElseThrow();

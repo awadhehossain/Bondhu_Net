@@ -36,15 +36,17 @@ public class DataSeeder implements CommandLineRunner {
     private final UserRepository userRepository;
     private final MessageService messageService;
     private final SchemaUpgrade schemaUpgrade;
+    private final com.error404.bondhunet.service.LoginCodeService loginCodes;
     private final String adminEmail;
     private final String adminPassword;
 
     public DataSeeder(ChannelService channelService, UserService userService,
                       UserRepository userRepository, MessageService messageService,
-                      SchemaUpgrade schemaUpgrade,
+                      SchemaUpgrade schemaUpgrade, com.error404.bondhunet.service.LoginCodeService loginCodes,
                       @Value("${bondhunet.admin.email:admin@uiu.ac.bd}") String adminEmail,
                       @Value("${bondhunet.admin.password:admin12345}") String adminPassword) {
         this.channelService = channelService;
+        this.loginCodes = loginCodes;
         this.userService = userService;
         this.userRepository = userRepository;
         this.messageService = messageService;
@@ -57,6 +59,7 @@ public class DataSeeder implements CommandLineRunner {
     public void run(String... args) {
         schemaUpgrade.run();
         ensureAdmin();
+        loginCodes.seedDefaults();
         if (channelService.count() > 0) {
             return;
         }

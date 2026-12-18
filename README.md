@@ -13,11 +13,15 @@ from laptop to laptop with no internet, and the feed updates live.
 
 **Sign-up and login use two-step verification.** Only university emails (`…@uiu.ac.bd`, including
 subdomains such as `bscse.uiu.ac.bd`) can register, and every account has a mobile number.
-Sign-up and every login send a **6-digit code by SMS** to that phone, typed into the animated code tiles.
+After the password comes a 6-digit code on the animated code tiles. **The admin chooses which code**
+(Admin → Overview → *Login check*, see section 3):
 
-**Why SMS and not email?** BondhuNet is built for internet shutdowns. With no internet, an email
-code can't arrive, but SMS still travels over the mobile network. The laptop sends the SMS through an
-Android phone on the same Wi-Fi (its SIM card does the sending), so no internet is needed at all.
+- **Campus code (default):** everyone types the same code that the admin sets and shares. No phone, SIM card
+  or internet is needed, so a Wi-Fi router alone (no ISP) is enough to run the whole system.
+- **SMS code:** a new code is texted for every sign-up and login. The laptop sends it through an Android phone
+  on the same Wi-Fi (its SIM card does the sending, so still no internet). In dev mode it's printed in the console.
+
+**Why not email codes?** BondhuNet is built for internet shutdowns. With no internet an email can't arrive.
 
 ---
 
@@ -32,8 +36,13 @@ Android phone on the same Wi-Fi (its SIM card does the sending), so no internet 
 4. Run `BondhuNetApplication` (or `mvn spring-boot:run` in a terminal).
 5. Open **http://localhost:8080**
 
-**SMS codes:** by default SMS is **off (dev mode)**: each 6-digit code is printed in the IntelliJ
-console (look for `[DEV MODE]`). To send real SMS during a shutdown, use an Android phone as the gateway:
+**Login code:** the first start uses the **campus code `246810`** (the console prints
+`Login check: campus code 246810` on every start). Log in as admin and change it under **Admin → Overview →
+Login check**, or switch to SMS codes there.
+
+**SMS codes** (only when the admin picks SMS): by default SMS is **off (dev mode)**: each 6-digit code is
+printed in the IntelliJ console (look for `[DEV MODE]`). To send real SMS during a shutdown, use an Android
+phone as the gateway:
 
 1. On an Android phone with a SIM card, install **SMS Gateway for Android**
    (https://github.com/capcom6/android-sms-gateway, free and open source).
@@ -68,8 +77,9 @@ You don't create the database or tables yourself. `createDatabaseIfNotExist=true
 | Teacher | `teacher.demo@uiu.ac.bd` | `teacher123` |
 | Class representative | `cr.demo@uiu.ac.bd` | `cr123456` |
 
-The demo accounts have fake phone numbers (`+8801000000001` to `+8801000000003`; "010" is not a real
-operator), so log in with them while SMS is in dev mode and copy the code from the console.
+Each login asks for the campus code (`246810` until the admin changes it). The demo accounts have fake
+phone numbers (`+8801000000001` to `+8801000000003`; "010" is not a real operator), so if the admin switches
+to SMS codes, keep SMS in dev mode and copy the code from the console.
 The admin account is created on every start if no admin exists; change its email and password with
 `bondhunet.admin.email` and `bondhunet.admin.password` in `application.properties`.
 
@@ -84,8 +94,9 @@ TCP sockets**: every 5 seconds each laptop picks 1–2 random online laptops and
 After a few rounds everything has reached everyone, with no server and no internet. A laptop that moves to
 another Wi-Fi carries the messages there.
 
-**What travels:** messages and notices, **removals** (a removed message or a deleted channel), and **channel
-changes** (new channel, private/public, new join code). Accounts and logins stay on each laptop; a message from
+**What travels:** messages and notices, **removals** (a removed message or a deleted channel), **channel
+changes** (new channel, private/public, new join code) and the admin's **login settings** (campus code and
+login mode, newest change wins, only known settings with valid values are accepted). Accounts and logins stay on each laptop; a message from
 another laptop shows its author's name, batch and role, plus a small *via Laptop-name* label.
 
 ### The protocol (TCP, 4-byte length + JSON per frame)
@@ -129,7 +140,8 @@ Comparing summaries tells each side exactly what the other is missing, so a seco
 ### Phase 3 demo (about 4 minutes, one laptop)
 
 1. Run two nodes: the normal run (port 8080, TCP 9000) and the `node-b` profile (port 8081, TCP 9001), see section 6.
-2. Open **http://localhost:8080** and **http://localhost:8081** side by side, log in on both (any demo account).
+2. Open **http://localhost:8080** and **http://localhost:8081** side by side, log in on both (any demo account,
+   campus code `246810`).
 3. On the **Network** page both show the other laptop; the ring counts **"Next sync in 0:05"** and the table shows
    *Last sync: 2 s ago · sent 0, got 0*.
 4. Post a message on 8080 → within 5 s it slides into the same channel on 8081, with **via Laptop-name** and a Lamport number.
@@ -137,11 +149,16 @@ Comparing summaries tells each side exactly what the other is missing, so a seco
 6. As admin, create a private channel on 8080 → it appears on 8081 with the same join code. Delete it → gone on both.
 7. Stop node-b, post on 8080, start node-b again → the message arrives after its first sync (that's the offline part).
 8. The console shows the thread names: `Synced with … (bn-sync-2 thread)`, `Saved from sync: … (bn-db-writer)`.
+9. As admin on 8080, set a new campus code → node-b's console prints `Campus code changed on another laptop`,
+   and logging in on 8081 now needs the new code.
 
 **Tests:** `FrameCodecTest`, `MergeRulesTest` and `SyncSessionTest` run real TCP sockets between 2–4 in-memory
-laptops: removal and channel-delete spreading, concurrent channel edits, 60 random actions converging, the gossip
-threads, and the DbWriter queue.
+laptops: removal and channel-delete spreading, concurrent channel edits, login settings spreading (newest wins,
+unknown keys refused), 60 random actions converging, the gossip threads, and the DbWriter queue.
 
+> **Login check update:** nothing to do by hand either. JPA creates `app_settings` and the
+> `users.must_change_password` column on the next start, and the campus code starts as `246810`.
+>
 > **Updating from Phase 2:** nothing to do by hand. JPA adds the new columns, `SchemaUpgrade` gives older messages
 > their author details and older channels a version. Demo data is now created with fixed IDs, the same on every
 > laptop, so it appears once after sync. Databases made before Phase 3 created it with random IDs, so the demo
@@ -210,11 +227,36 @@ Other roles opening `/admin` get the pixel **403** page.
   "about" text, joined date and activity. The **mobile number** is shown only to the owner and admins.
 - **Edit profile** (`/profile/edit`): name, department and about text. Email and ID can't be changed
   because they prove who you are. An **Admin** can edit anyone's profile (saved in the audit log as `EDIT_PROFILE`).
-- **Change password** on the same page (current password first) and **change mobile number**: the new number gets
-  a 6-digit code first, typed on the same code tiles, so nobody can move your codes to their phone.
-- **Forgot password** (link on the login page): university email → 6-digit code by SMS to the phone on the
-  account → new password (allowed for 10 minutes after the code). Works during a shutdown, since the code is SMS.
+- **Change password** on the same page (current password first) and **change mobile number**. In SMS mode the
+  new number gets a 6-digit code first, so nobody can move your codes to their phone; in campus-code mode it's
+  saved right away (no SMS is involved).
+- **Forgot password** (link on the login page):
+  - *Campus-code mode:* the page says to ask an admin. The admin presses **Reset password** on the user's row
+    (Admin → Users) and gets a **temporary password** (e.g. `k7mq-x3pa`, shown once, audit log `RESET_PASSWORD`).
+    The user logs in with it and the campus code, must choose a new password, and is then logged in.
+    Until then the row shows *New password due*.
+  - *SMS mode:* university email → 6-digit code by SMS to the phone on the account → new password (allowed for
+    10 minutes after the code). The admin reset works in this mode too.
   After any password change the phone gets an SMS, so a change by someone else doesn't go unnoticed.
+
+### Login check: campus code or SMS code
+
+On **/admin** (Overview) the *Login check* card has two choices; the newest choice reaches every laptop by sync.
+
+| | Campus code (default) | SMS code |
+|---|---|---|
+| Step 2 of sign-up and login | the same 6-digit code for everyone, set by the admin | a new code texted each time |
+| Needs | nothing: no phone, SIM or internet | an Android SMS gateway phone (or dev mode console) |
+| Wrong code | 5 wrong tries → back to step 1 | 5 wrong tries lock the code; resend after 30 s |
+| Forgot password | admin gives a temporary password | SMS code, or admin reset |
+| Change mobile number | saved right away | SMS code to the new number |
+
+- **Set code** (any 6 digits) or **New random code**; the old code stops working at once (audit log
+  `SET_CAMPUS_CODE`). Share it in class or on the notice board.
+- The admin also types the campus code to log in. As a backup the **console prints the current code** on every
+  start and whenever it changes (also when it changes on another laptop).
+- Stored in the `app_settings` table with a Lamport time and node ID, like channels (`LoginCodeService`).
+  The check uses a constant-time compare.
 
 **Also new in Phase 2:**
 - **Notices:** tick "Send as an official notice" in the composer, or use **/notices** (a board of all notices)
@@ -222,7 +264,8 @@ Other roles opening `/admin` get the pixel **403** page.
 - **/network** page: the live panel plus every laptop seen, from the `peers` table
 - **CSRF protection:** every form carries a hidden `_csrf` token and JavaScript sends it as `X-CSRF-Token`;
   a POST without it gets 403 (`config/CsrfTokens`, `CsrfFormFields`, `CsrfInterceptor`)
-- **Unit tests** in `src/test`: phone numbers, university email check, batch from ID, block reasons, role rules, CSRF.
+- **Unit tests** in `src/test`: phone numbers, university email check, batch from ID, block reasons, role rules, CSRF,
+  temporary passwords and campus codes.
   Run them in IntelliJ (right-click `src/test/java` → Run 'All Tests') or with `mvn test`.
 
 ### Phase 2 demo (about 4 minutes)
@@ -238,7 +281,10 @@ Other roles opening `/admin` get the pixel **403** page.
    in `#cse-notice` it doesn't, and the server would refuse it anyway.
 6. As admin, **Block** a user → choose a reason (e.g. *Spam or advertising*) and add a note → that user is logged
    out on the next click, and their login shows "blocked by the admin" with the reason.
-7. Log out → **Forgot password?** → email → code from the console → new password → log in with it.
+7. **Login check:** Admin → Overview → *Login check* → **New random code**. Log out, log in again: the old code
+   fails, the new one works. Then **Forgot password?** shows "ask an admin": as admin press **Reset password** on a
+   user's row, log in as that user with the temporary password → "Choose a new password" → straight into the app.
+   (Switch to *SMS code* to show the SMS flow: the codes then come from the console in dev mode.)
 8. As a teacher open **People** → see each of your channels with its count, search a name, filter by channel →
    open a profile (no mobile number shown). As a student, **People** isn't in the top bar.
    Post a message as admin in the teacher's channel → the teacher has no **Remove** on it.
@@ -251,10 +297,11 @@ Other roles opening `/admin` get the pixel **403** page.
 - [ ] App starts with no errors → tables appear in phpMyAdmin under `bondhunet`
 - [ ] **Register** with a non-university email → refused ("Use your university email…")
 - [ ] **Register** with a wrong mobile number (e.g. `12345`) → refused ("Enter a Bangladeshi mobile number…")
-- [ ] **Register** with a UIU email and your mobile → code sent by SMS → a row appears in `otp_codes` (only a hash, never the code)
-- [ ] Enter a **wrong code** → red tiles + shake; the right code → green merge, then a new row in `users`
-- [ ] **Log in** → email + password, then the 6-digit SMS code → dashboard (two-step verification)
-- [ ] **Resend code** unlocks after 30 s; 5 wrong tries lock the code; codes expire after 5 minutes
+- [ ] **Register** with a UIU email and your mobile → the campus code (`246810`) → a new row in `users`
+- [ ] Enter a **wrong code** → red tiles + shake and "N tries left"; the right code → green merge
+- [ ] **Log in** → email + password, then the campus code → dashboard (two-step verification)
+- [ ] With **SMS code** chosen by the admin: a row appears in `otp_codes` (only a hash, never the code);
+      **Resend code** unlocks after 30 s; 5 wrong tries lock the code; codes expire after 5 minutes
 - [ ] **Log out** → `/app` redirects to `/login`
 - [ ] **Post a message** → a new row in `messages` (with `message_uuid` and `lamport_clock`) and it appears in the feed
 - [ ] **Join #batch-chat** with `404404` → tiles merge into the green check. A wrong code → red tiles + shake
@@ -266,9 +313,9 @@ Other roles opening `/admin` get the pixel **403** page.
 
 1. Landing page: point out the live numbers ("these counts come straight from MySQL") and flip the
    pixel day/night switch.
-2. Register with a Gmail address (refused), then with a UIU email and your mobile → the SMS arrives (or the
-   code appears in the console) → type it → show the new rows in `users` and `otp_codes` in phpMyAdmin.
-   Point out that the SMS came through the Android phone on the local Wi-Fi: no internet involved.
+2. Register with a Gmail address (refused), then with a UIU email and your mobile → type the campus code
+   → show the new row in `users` in phpMyAdmin. Point out that no internet, phone or SIM was needed.
+   (With SMS codes chosen, the SMS comes through the Android phone on the local Wi-Fi and `otp_codes` gets a row.)
 3. Post "Hello from Phase 1" → refresh phpMyAdmin → show the row in `messages`.
 4. Join #batch-chat: type a wrong code first (red shake), then `404404` (green merge).
 5. Network panel: start a second node (section 6) → it appears; stop it → offline after 15 s.
@@ -360,7 +407,7 @@ src/main/java/com/error404/bondhunet
 ├── controller/    Home, Auth (sign-up, login, /verify), App (dashboard), Channel (join, new, members),
 │                  Notice, Network, Profile (people, profile, edit), Password (forgot/reset),
 │                  Admin (overview, users, channels, roles), Api (JSON)
-├── service/       Permissions (role tasks), Admin, User, AuthFlow (two-step), Otp, Sms, PhoneNumbers,
+├── service/       Permissions (role tasks), Admin, User, AuthFlow (two-step), LoginCode (campus code), Otp, Sms, PhoneNumbers,
 │                  Profile, Departments, Channel, Message, Peer, Stats, Theme
 ├── repository/    Spring Data JPA repositories
 ├── entity/        User, OtpCode, Channel, ChannelMember, Message, Peer, SyncLog, AuditLog (+ enums)

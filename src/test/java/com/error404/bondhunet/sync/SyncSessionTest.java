@@ -30,6 +30,30 @@ class SyncSessionTest {
     }
 
     @Test
+    void theAdminsLoginSettingsSpreadAndTheNewestChangeWins() throws Exception {
+        try (TestLaptop a = new TestLaptop("A"); TestLaptop b = new TestLaptop("B"); TestLaptop c = new TestLaptop("C")) {
+            a.store.setSetting("auth.campus_code", "111111");
+            a.store.setSetting("auth.mode", "CAMPUS_CODE");
+            assertTrue(a.syncWith(b).ok());
+            assertTrue(c.syncWith(b).ok());
+            assertEquals("111111", c.store.setting("auth.campus_code"));
+
+            c.store.setSetting("auth.campus_code", "222222"); // a later change on another laptop
+            b.store.setSetting("auth.bogus", "x");            // unknown settings never spread
+            c.syncWith(a);
+            b.syncWith(a);
+            for (TestLaptop l : List.of(a, b, c)) {
+                c.syncWith(l);
+            }
+            for (TestLaptop l : List.of(a, b, c)) {
+                assertEquals("222222", l.store.setting("auth.campus_code"), l.name);
+                assertEquals("CAMPUS_CODE", l.store.setting("auth.mode"), l.name);
+            }
+            assertEquals(null, a.store.setting("auth.bogus"));
+        }
+    }
+
+    @Test
     void theNextSyncSendsNothingBecauseOfTheVersionVector() throws Exception {
         try (TestLaptop a = new TestLaptop("A"); TestLaptop b = new TestLaptop("B")) {
             a.store.post("general", "one");

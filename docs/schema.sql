@@ -9,7 +9,7 @@ CREATE TABLE users (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   student_id VARCHAR(20) NOT NULL UNIQUE,
   email VARCHAR(150) NOT NULL UNIQUE,          -- university email (must end in uiu.ac.bd)
-  phone VARCHAR(20) NOT NULL UNIQUE,           -- +8801XXXXXXXXX; the 6-digit codes are sent here by SMS
+  phone VARCHAR(20) NOT NULL UNIQUE,           -- +8801XXXXXXXXX; SMS codes go here when the admin picks SMS mode
   full_name VARCHAR(100) NOT NULL,
   department VARCHAR(50),
   batch VARCHAR(10),                           -- digits 4 to 6 of student_id (011221077 -> 221); NULL for staff
@@ -18,6 +18,7 @@ CREATE TABLE users (
   requested_role ENUM('STUDENT','CR','TEACHER','ADMIN') NULL,  -- Teacher/CR sign-up waiting for admin approval
   blocked BIT NOT NULL DEFAULT 0,                              -- blocked users can't log in
   block_reason VARCHAR(200),                                   -- chosen by the admin; shown on the login page
+  must_change_password BIT NOT NULL DEFAULT 0,                 -- admin gave a temporary password; new one at next login
   password_hash VARCHAR(100) NOT NULL,
   theme ENUM('DARK','LIGHT') NOT NULL DEFAULT 'DARK',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -97,13 +98,24 @@ CREATE TABLE peers (
   status ENUM('ONLINE','OFFLINE') NOT NULL DEFAULT 'ONLINE'
 );
 
+-- Settings the admin controls: the login check (auth.mode = CAMPUS_CODE or SMS) and the campus code.
+-- Like channels, the newest change wins and travels to the other laptops by sync.
+CREATE TABLE app_settings (
+  setting_key VARCHAR(40) PRIMARY KEY,         -- auth.mode, auth.campus_code
+  setting_value VARCHAR(100) NOT NULL,
+  updated_by_name VARCHAR(100),                -- admin who changed it (NULL for the first-start default)
+  updated_at DATETIME NOT NULL,
+  origin_node_id CHAR(36),                     -- laptop that made the change
+  lamport_clock BIGINT NOT NULL DEFAULT 0      -- Lamport time of the change
+);
+
 -- Every admin action (approve, block, role change, channel change) and every
 -- message removed by a moderator. actor_name is copied so the log survives a deleted user.
 CREATE TABLE audit_log (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   actor_id BIGINT,
   actor_name VARCHAR(100) NOT NULL,
-  action VARCHAR(60) NOT NULL,                 -- APPROVE_ROLE, BLOCK_USER, DELETE_CHANNEL, DELETE_MESSAGE, ...
+  action VARCHAR(60) NOT NULL,                 -- APPROVE_ROLE, BLOCK_USER, RESET_PASSWORD, SET_CAMPUS_CODE, ...
   details VARCHAR(255),
   created_at DATETIME NOT NULL
 );
