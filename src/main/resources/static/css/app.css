@@ -254,6 +254,17 @@
   60% { transform: scale(1.7); opacity: 1; }
   100% { transform: scale(1); opacity: 1; }
 }
+/* Radar: faint range rings, a turning sweep, and a glow on whatever it just passed */
+.mini-mesh .radar-ring { fill: none; stroke: var(--accent); stroke-opacity: 0.14; stroke-width: 0.8; }
+.mini-mesh .radar-cross { stroke: var(--accent); stroke-opacity: 0.07; stroke-width: 0.8; }
+.mini-mesh .radar-slice { fill: var(--accent); }
+.mini-mesh .radar-edge { stroke: var(--accent); stroke-opacity: 0.6; stroke-width: 1.2; }
+.mini-mesh .user-dot,
+.mini-mesh .peer-node { transition: filter 0.9s ease-out, fill-opacity 0.9s ease-out; }
+.mini-mesh .user-dot.is-lit { fill-opacity: 1; filter: drop-shadow(0 0 4px var(--accent)); transition: none; }
+.mini-mesh .user-dot--peer.is-lit { filter: drop-shadow(0 0 4px var(--success)); }
+.mini-mesh .peer-node.is-lit { filter: drop-shadow(0 0 8px var(--success)); transition: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .mini-mesh .user-dot--new { animation: none; }
 }

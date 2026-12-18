@@ -175,6 +175,62 @@
     return name.length > 11 ? name.slice(0, 10) + "…" : name;
   }
 
+  // ---- Radar: rings and a sweep that turns once every 4 s; whatever it passes lights up ----
+  var TAU = Math.PI * 2;
+  var RADAR = { cx: 120, cy: 82, squash: 0.6, period: 4000, start: performance.now() };
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var radarSweep = null;
+  var content = null;       // redrawn on every poll; the radar layer under it stays
+  var blips = [];           // { el, angle } for each laptop and dot the sweep can light up
+
+  function angleOf(x, y) {
+    var a = Math.atan2((y - RADAR.cy) / RADAR.squash, x - RADAR.cx);
+    return a < 0 ? a + TAU : a;
+  }
+
+  function setupRadar() {
+    if (!mesh) return;
+    var cx = RADAR.cx, cy = RADAR.cy, squash = RADAR.squash;
+    var radar = el("g", { "class": "radar", "aria-hidden": "true" });
+    [32, 64, 96].forEach(function (r) {
+      radar.appendChild(el("ellipse", { cx: cx, cy: cy, rx: r, ry: r * squash, "class": "radar-ring" }));
+    });
+    radar.appendChild(el("line", { x1: cx - 104, y1: cy, x2: cx + 104, y2: cy, "class": "radar-cross" }));
+    radar.appendChild(el("line", { x1: cx, y1: cy - 62, x2: cx, y2: cy + 62, "class": "radar-cross" }));
+    if (!reduceMotion) {
+      // The sweep: thin slices that fade out behind the bright leading edge (SVG has no cone gradient)
+      radarSweep = el("g", { "class": "radar-sweep" });
+      var R = 104, slices = 14, step = 3 * Math.PI / 180;
+      for (var i = 0; i < slices; i++) {
+        var a1 = -(i + 1) * step, a2 = -i * step;
+        var d = "M0 0 L" + (R * Math.cos(a1)).toFixed(2) + " " + (R * Math.sin(a1)).toFixed(2) +
+          " A" + R + " " + R + " 0 0 1 " + (R * Math.cos(a2)).toFixed(2) + " " + (R * Math.sin(a2)).toFixed(2) + " Z";
+        radarSweep.appendChild(el("path", { d: d, "class": "radar-slice", "fill-opacity": (0.22 * (1 - i / slices)).toFixed(3) }));
+      }
+      radarSweep.appendChild(el("line", { x1: 0, y1: 0, x2: R, y2: 0, "class": "radar-edge" }));
+      radar.appendChild(radarSweep);
+    }
+    mesh.appendChild(radar);
+    content = el("g");
+    mesh.appendChild(content);
+  }
+
+  function sweepRadar(now) {
+    if (!radarSweep) return;
+    var turn = ((now - RADAR.start) % RADAR.period) / RADAR.period;
+    radarSweep.setAttribute("transform", "translate(" + RADAR.cx + " " + RADAR.cy + ") scale(1 " + RADAR.squash +
+      ") rotate(" + (turn * 360).toFixed(2) + ")");
+    var sweep = turn * TAU;
+    blips.forEach(function (b) {
+      var behind = ((sweep - b.angle) % TAU + TAU) % TAU;  // how far the sweep has gone past it
+      var lit = behind < 0.6;
+      if (lit !== b.lit) {
+        b.lit = lit;
+        b.el.classList.toggle("is-lit", lit);
+      }
+    });
+  }
+
   // ---- The map: laptops (squares) and the people online through each one (small dots) ----
   var knownDots = {};       // dot key -> true, so only newcomers get the pop-in animation
   var summary = panel.querySelector("[data-online-summary]");
@@ -186,8 +242,10 @@
 
   function drawMesh(peers, online) {
     if (!mesh) return;
+    if (!content) setupRadar();
     online = online || [];
-    while (mesh.firstChild) mesh.removeChild(mesh.firstChild);
+    while (content.firstChild) content.removeChild(content.firstChild);
+    blips = [];
     var cx = 120;
     var cy = 82;
     var seen = {};
@@ -205,6 +263,7 @@
         "class": live ? "peer-node" : "peer-node peer-node--off" });
       node.appendChild(el("title", {}, p.nodeName + (live ? " · " + p.onlineUsers + " online" : " · offline")));
       layer.nodes.appendChild(node);
+      if (live) blips.push({ el: node, angle: angleOf(x, y) });
       var below = Math.sin(angle) <= 0.3;
       layer.nodes.appendChild(el("text", { x: x, y: below ? y + 16 : y - 9, "text-anchor": "middle" }, short(p.nodeName)));
 
@@ -217,6 +276,7 @@
           "class": dotClass("user-dot user-dot--peer", key, seen) });
         dot.appendChild(el("title", {}, count + (count === 1 ? " person" : " people") + " online through " + p.nodeName));
         layer.dots.appendChild(dot);
+        blips.push({ el: dot, angle: angleOf(Number(dot.getAttribute("cx")), Number(dot.getAttribute("cy"))) });
       }
       if (count > 6) {
         layer.dots.appendChild(el("text", { x: x + Math.cos(angle) * 24, y: y + Math.sin(angle) * 24 + 3,
@@ -239,6 +299,7 @@
             "here:" + u.key, seen) });
         dot.appendChild(el("title", {}, u.label));
         layer.dots.appendChild(dot);
+        blips.push({ el: dot, angle: angleOf(x, y) });
       });
       index += ring.max;
     });
@@ -246,19 +307,19 @@
       layer.dots.appendChild(el("text", { x: cx + 44, y: cy + 3, "class": "more" }, "+" + (online.length - 28)));
     }
 
-    mesh.appendChild(layer.links);
-    mesh.appendChild(layer.nodes);
-    mesh.appendChild(layer.dots);
-    mesh.appendChild(el("circle", { cx: cx, cy: cy, r: 14, "class": "ping", id: "mesh-ping" }));
+    content.appendChild(layer.links);
+    content.appendChild(layer.nodes);
+    content.appendChild(layer.dots);
+    content.appendChild(el("circle", { cx: cx, cy: cy, r: 14, "class": "ping", id: "mesh-ping" }));
     var me = el("rect", { x: cx - 6, y: cy - 6, width: 12, height: 12, rx: 2, "class": "me-node" });
     me.appendChild(el("title", {}, "This laptop · " + online.length + " online"));
-    mesh.appendChild(me);
+    content.appendChild(me);
 
     // Legend: what a square and a dot mean
-    mesh.appendChild(el("rect", { x: 6, y: 158, width: 6, height: 6, rx: 1, "class": "peer-node legend" }));
-    mesh.appendChild(el("text", { x: 15, y: 164, "class": "legend-text" }, "laptop (node)"));
-    mesh.appendChild(el("circle", { cx: 78, cy: 161, r: 2.6, "class": "user-dot legend" }));
-    mesh.appendChild(el("text", { x: 84, y: 164, "class": "legend-text" }, "person online"));
+    content.appendChild(el("rect", { x: 6, y: 158, width: 6, height: 6, rx: 1, "class": "peer-node legend" }));
+    content.appendChild(el("text", { x: 15, y: 164, "class": "legend-text" }, "laptop (node)"));
+    content.appendChild(el("circle", { cx: 78, cy: 161, r: 2.6, "class": "user-dot legend" }));
+    content.appendChild(el("text", { x: 84, y: 164, "class": "legend-text" }, "person online"));
 
     knownDots = seen;
     if (summary) {
@@ -327,6 +388,7 @@
   }
 
   function tick(now) {
+    sweepRadar(now);
     if (running) {
       var remaining = deadline - now;
       if (remaining <= 0) {

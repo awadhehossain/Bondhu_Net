@@ -162,6 +162,8 @@ browser is a **client** of that node; signing up there doesn't make a new node. 
 - **Squares** are laptops. **Dots** are people online right now, each joined to the laptop they use. A newcomer's dot
   pops in. Someone counts as online for 20 seconds after their last page or feed poll (every 3 s); logging out
   removes the dot at once (`PresenceService`, in memory).
+- **Radar:** faint range rings and a sweep that turns every 4 seconds from this laptop; each laptop and dot glows
+  for a moment as the sweep passes it (drawn in SVG by `app.js`; switched off for "reduce motion").
 - The UDP HELLO beacon also carries `onlineUsers`, so every laptop shows how many people use each other laptop
   ("Lab-PC-2 · 9 online"). The Network page table has a *People online* column.
 - **Privacy:** only an admin sees names when hovering a dot; everyone else sees "You" on their own dot and
