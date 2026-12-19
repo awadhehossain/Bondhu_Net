@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme ?: 'dark'}" data-theme="dark">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Continuing here', 'auth')}"></th:block>
+</head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<!-- Failover: a browser whose laptop went off lands here with its resume token -->
+<main class="auth">
+    <section class="auth__card auth__card--narrow card">
+        <div class="auth__badge"><svg class="pixel-icon" data-pixel="lock" aria-hidden="true"></svg></div>
+        <h1 class="auth__title">Continuing here</h1>
+        <p class="auth__subtitle muted">
+            Your laptop stopped answering, so you're moving to <strong th:text="${nodeName}">Node-B</strong>.
+            Next you'll type only the campus code.
+        </p>
+        <div class="alert alert--error is-hidden" role="alert" data-resume-error></div>
+        <a class="btn btn--primary btn--block is-hidden" th:href="@{/login}" data-resume-login>Log in</a>
+    </section>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script th:src="@{/js/resume.js}"></script>
+</body>
+</html>

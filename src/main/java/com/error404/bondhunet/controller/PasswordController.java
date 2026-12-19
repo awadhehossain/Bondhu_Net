@@ -117,6 +117,7 @@ public class PasswordController {
         if (forced) {
             // Password + campus/SMS code were already checked at login; now the login finishes
             session.setAttribute(SessionKeys.USER_ID, userId);
+            userService.findById(userId).ifPresent(u -> authFlow.loggedIn(u, session));
             return "redirect:/app";
         }
         return "redirect:/login?reset";

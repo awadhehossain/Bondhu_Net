@@ -47,11 +47,14 @@ public class AuthController {
     private final AuthProperties authProps;
     private final LoginCodeService loginCodes;
     private final com.error404.bondhunet.service.PresenceService presence;
+    private final com.error404.bondhunet.service.ResumeTokenService resumeTokens;
 
     public AuthController(UserService userService, ThemeService themeService, AuthFlowService authFlow,
                           SmsService smsService, AuthProperties authProps, LoginCodeService loginCodes,
-                          com.error404.bondhunet.service.PresenceService presence) {
+                          com.error404.bondhunet.service.PresenceService presence,
+                          com.error404.bondhunet.service.ResumeTokenService resumeTokens) {
         this.presence = presence;
+        this.resumeTokens = resumeTokens;
         this.userService = userService;
         this.themeService = themeService;
         this.authFlow = authFlow;
@@ -227,6 +230,10 @@ public class AuthController {
             if (session.getAttribute(SessionKeys.USER_ID) instanceof Long userId) {
                 presence.forget(userId); // the dot leaves the network map at once
             }
+            // This browser may no longer move to another laptop with its token (on every laptop, by sync)
+            if (session.getAttribute(SessionKeys.RESUME_HASH) instanceof String hash) {
+                resumeTokens.revoke(hash);
+            }
             session.invalidate();
         }
         return "redirect:/";
@@ -260,7 +267,7 @@ public class AuthController {
     }
 
     /** Only allow redirects inside this site, e.g. "/app?channel=general". */
-    private static String safeNext(String next) {
+    static String safeNext(String next) {
         if (next == null || !next.startsWith("/") || next.startsWith("//") || next.contains("\\")) {
             return "";
         }

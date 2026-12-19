@@ -31,7 +31,8 @@ public class WebConfig implements WebMvcConfigurer {
                 .addPathPatterns("/app/**", "/app", "/channels/**", "/notices/**", "/notices",
                         "/messages/**", "/network", "/network/**", "/admin", "/admin/**",
                         "/people", "/profile", "/profile/**", "/users/**",
-                        "/api/messages/**", "/api/messages", "/api/peers", "/api/channels/**");
+                        "/api/messages/**", "/api/messages", "/api/peers", "/api/channels/**",
+                        "/api/heartbeat");
 
         // 2. Admin only
         registry.addInterceptor(adminInterceptor)

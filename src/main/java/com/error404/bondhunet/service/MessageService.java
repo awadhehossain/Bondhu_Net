@@ -144,6 +144,7 @@ public class MessageService {
         message.setAuthor(author);
         message.setAuthorName(author.getFullName());
         message.setAuthorBatch(author.getBatch());
+        message.setAuthorUuid(author.getUserUuid());
         message.setAuthorRole(author.getRole());
         message.setType(type);
         message.setContent(content.trim());

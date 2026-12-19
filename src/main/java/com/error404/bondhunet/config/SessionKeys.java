@@ -16,6 +16,15 @@ public final class SessionKeys {
     /** Set with the two above when the admin reset the password: after the new one, the user is logged in. */
     public static final String RESET_FORCED = "resetForced";
 
+    /** A new resume token for this browser, handed out once by /api/heartbeat (failover login). */
+    public static final String RESUME_FRESH = "resumeFresh";
+
+    /** Hash of this session's resume token, revoked on logout. */
+    public static final String RESUME_HASH = "resumeHash";
+
+    /** Hash of the token used to move here from another laptop; revoked once the login finishes. */
+    public static final String RESUME_USED = "resumeUsed";
+
     /** Wrong campus-code tries in this sign-up or login; too many and the user must start again. */
     public static final String CAMPUS_TRIES = "campusTries";
 

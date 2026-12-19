@@ -13,9 +13,10 @@ class HelloPacketTest {
 
     @Test
     void theBeaconCarriesHowManyPeopleAreOnline() throws Exception {
-        HelloPacket sent = new HelloPacket(HelloPacket.TYPE, ID, "Laptop-A", 9000, 42, 7);
+        HelloPacket sent = new HelloPacket(HelloPacket.TYPE, ID, "Laptop-A", 9000, 42, 7, 8081);
         HelloPacket got = mapper.readValue(mapper.writeValueAsBytes(sent), HelloPacket.class);
         assertEquals(7, got.onlineUsers());
+        assertEquals(8081, got.webPort());
         assertTrue(got.isValid());
     }
 
@@ -24,6 +25,7 @@ class HelloPacketTest {
         String old = "{\"type\":\"HELLO\",\"nodeId\":\"" + ID + "\",\"nodeName\":\"Old\",\"tcpPort\":9001,\"messageCount\":3}";
         HelloPacket got = mapper.readValue(old, HelloPacket.class);
         assertEquals(0, got.onlineUsers());
+        assertEquals(0, got.webPort());
         assertTrue(got.isValid());
     }
 }

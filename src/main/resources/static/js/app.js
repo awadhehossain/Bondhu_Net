@@ -15,6 +15,12 @@
   if (messages) messages.scrollTop = messages.scrollHeight;
 
   var input = document.querySelector(".composer__input");
+  // A half-written message carried over from a laptop that went off (failover)
+  try {
+    var carried = sessionStorage.getItem("bn.draft");
+    if (carried && input && !input.value) input.value = carried;
+    sessionStorage.removeItem("bn.draft");
+  } catch (e) { /* storage blocked: nothing to restore */ }
   if (input) {
     var grow = function () {
       input.style.height = "auto";

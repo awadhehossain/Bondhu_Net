@@ -33,12 +33,18 @@ public class AdminService {
     private final ChannelService channelService;
     private final SmsService smsService;
     private final UserService userService;
+    private final com.error404.bondhunet.repository.UserTombstoneRepository tombstones;
+    private final ResumeTokenService resumeTokens;
 
     public AdminService(UserRepository userRepository, AuditLogRepository auditLogRepository,
                         ChannelRepository channelRepository, ChannelMemberRepository memberRepository,
                         MessageRepository messageRepository, ChannelService channelService,
-                        SmsService smsService, UserService userService) {
+                        SmsService smsService, UserService userService,
+                        com.error404.bondhunet.repository.UserTombstoneRepository tombstones,
+                        ResumeTokenService resumeTokens) {
         this.userService = userService;
+        this.tombstones = tombstones;
+        this.resumeTokens = resumeTokens;
         this.userRepository = userRepository;
         this.auditLogRepository = auditLogRepository;
         this.channelRepository = channelRepository;
@@ -96,6 +102,12 @@ public class AdminService {
         messageRepository.detachAuthor(user.getId());
         memberRepository.deleteAllOfUser(user.getId());
         channelRepository.detachCreator(user.getId());
+        resumeTokens.revokeAll(user.getUserUuid());
+        if (user.getUserUuid() != null) {
+            // Account sync: the other laptops delete it too, and it never comes back
+            tombstones.save(new com.error404.bondhunet.entity.UserTombstone(user.getUserUuid(),
+                    com.error404.bondhunet.sync.SyncStamps.nodeId(), com.error404.bondhunet.sync.SyncStamps.tick()));
+        }
         userRepository.delete(user);
         log(admin, "REJECT_ROLE", user.getFullName() + " (" + user.getEmail() + ") asked for "
                 + requested.getLabel() + "; account removed");
@@ -140,6 +152,7 @@ public class AdminService {
             throw new NotAllowedException(e.getMessage());
         }
         user.setBlocked(true);
+        resumeTokens.revokeAll(user.getUserUuid()); // no moving to another laptop with an old token
         user.setBlockReason(text);
         log(admin, "BLOCK_USER", user.getFullName() + " (" + user.getEmail() + "). Reason: " + text);
         return user.getFullName() + " is blocked and can't log in. Reason shown to them: " + text;
@@ -170,6 +183,7 @@ public class AdminService {
         }
         String temporary = TemporaryPasswords.generate();
         userService.setTemporaryPassword(user.getId(), temporary);
+        resumeTokens.revokeAll(user.getUserUuid());
         smsService.sendText(user.getPhone(), "BondhuNet: the admin reset your password. Ask them for the "
                 + "temporary one; you'll choose a new password when you log in.");
         log(admin, "RESET_PASSWORD", user.getFullName() + " (" + user.getEmail() + ")");

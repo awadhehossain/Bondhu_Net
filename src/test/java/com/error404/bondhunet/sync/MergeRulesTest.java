@@ -59,7 +59,7 @@ class MergeRulesTest {
 
     private static SyncMessage message(boolean deleted, long lamport) {
         return new SyncMessage("u-1", "general", "Rafi", "221", "STUDENT", A, "CHAT", deleted ? "" : "hi",
-                lamport, 1L, deleted, deleted ? "Rafi" : null, deleted ? B : null, deleted ? 20L : null, null);
+                lamport, 1L, deleted, deleted ? "Rafi" : null, deleted ? B : null, deleted ? 20L : null, null, null);
     }
 
     @Test

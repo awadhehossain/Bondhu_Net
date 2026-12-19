@@ -45,10 +45,21 @@ public class ChannelMember {
         this.channelId = channelId;
     }
 
+    /** Laptop where this person joined, and its Lamport time; memberships travel by account sync. */
+    @Column(name = "origin_node_id", columnDefinition = "CHAR(36)")
+    private String originNodeId;
+
+    @Column(name = "lamport_clock", nullable = false)
+    private long lamportClock;
+
     @PrePersist
     void onCreate() {
         if (joinedAt == null) {
             joinedAt = LocalDateTime.now();
+        }
+        if (originNodeId == null && com.error404.bondhunet.sync.SyncStamps.ready()) {
+            originNodeId = com.error404.bondhunet.sync.SyncStamps.nodeId();
+            lamportClock = com.error404.bondhunet.sync.SyncStamps.tick();
         }
     }
 

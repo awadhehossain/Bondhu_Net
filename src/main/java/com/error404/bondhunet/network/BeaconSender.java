@@ -26,11 +26,13 @@ public class BeaconSender implements Runnable {
     private final ObjectMapper mapper;
     private final AtomicLong lastSentAt;
     private final java.util.function.IntSupplier onlineUsers;
+    private final int webPort;
 
     public BeaconSender(MulticastSocket socket, InetAddress group, int port, NodeIdentity self,
                         MessageRepository messageRepository, ObjectMapper mapper, AtomicLong lastSentAt,
-                        java.util.function.IntSupplier onlineUsers) {
+                        java.util.function.IntSupplier onlineUsers, int webPort) {
         this.onlineUsers = onlineUsers;
+        this.webPort = webPort;
         this.socket = socket;
         this.group = group;
         this.port = port;
@@ -45,7 +47,7 @@ public class BeaconSender implements Runnable {
         // Catch everything: an exception escaping a scheduled task silently cancels all future runs.
         try {
             HelloPacket hello = new HelloPacket(HelloPacket.TYPE, self.getNodeId(), self.getNodeName(),
-                    self.getTcpPort(), messageRepository.count(), onlineUsers.getAsInt());
+                    self.getTcpPort(), messageRepository.count(), onlineUsers.getAsInt(), webPort);
             byte[] bytes = mapper.writeValueAsBytes(hello);
             socket.send(new DatagramPacket(bytes, bytes.length, group, port));
             lastSentAt.set(System.currentTimeMillis());

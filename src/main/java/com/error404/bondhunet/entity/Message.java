@@ -54,6 +54,10 @@ public class Message {
     @Column(name = "author_batch", length = 10)
     private String authorBatch;
 
+    /** The author's account ID on every laptop, so a synced message links to the same person. */
+    @Column(name = "author_uuid", columnDefinition = "CHAR(36)")
+    private String authorUuid;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "author_role", columnDefinition = "VARCHAR(10)")
     private Role authorRole;
@@ -156,6 +160,8 @@ public class Message {
 
     public String getAuthorBatch() { return authorBatch; }
     public void setAuthorBatch(String authorBatch) { this.authorBatch = authorBatch; }
+    public String getAuthorUuid() { return authorUuid; }
+    public void setAuthorUuid(String authorUuid) { this.authorUuid = authorUuid; }
 
     public Role getAuthorRole() { return authorRole; }
     public void setAuthorRole(Role authorRole) { this.authorRole = authorRole; }

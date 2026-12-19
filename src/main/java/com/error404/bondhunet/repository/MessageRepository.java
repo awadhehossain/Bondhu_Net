@@ -42,7 +42,11 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
                 COALESCE((SELECT MAX(lamport_clock) FROM messages), 0),
                 COALESCE((SELECT MAX(deleted_lamport) FROM messages), 0),
                 COALESCE((SELECT MAX(lamport_clock) FROM channels), 0),
-                COALESCE((SELECT MAX(lamport_clock) FROM app_settings), 0))
+                COALESCE((SELECT MAX(lamport_clock) FROM app_settings), 0),
+                COALESCE((SELECT MAX(lamport_clock) FROM users), 0),
+                COALESCE((SELECT MAX(lamport_clock) FROM user_tombstones), 0),
+                COALESCE((SELECT MAX(lamport_clock) FROM channel_members), 0),
+                COALESCE((SELECT MAX(lamport_clock) FROM resume_tokens), 0))
             """, nativeQuery = true)
     long findMaxLamportClock();
 

@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
+import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
@@ -57,7 +58,7 @@ public class DataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        schemaUpgrade.run();
+        schemaUpgrade.run(List.of(adminEmail, "teacher.demo@uiu.ac.bd", "cr.demo@uiu.ac.bd"));
         ensureAdmin();
         loginCodes.seedDefaults();
         if (channelService.count() > 0) {

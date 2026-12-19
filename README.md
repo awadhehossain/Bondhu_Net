@@ -96,8 +96,10 @@ another Wi-Fi carries the messages there.
 
 **What travels:** messages and notices, **removals** (a removed message or a deleted channel), **channel
 changes** (new channel, private/public, new join code) and the admin's **login settings** (campus code and
-login mode, newest change wins, only known settings with valid values are accepted). Accounts and logins stay on each laptop; a message from
-another laptop shows its author's name, batch and role, plus a small *via Laptop-name* label.
+login mode, newest change wins, only known settings with valid values are accepted), and **accounts**: sign-ups,
+profile and password changes, roles, blocks, channel memberships and failover tokens (see *Account sync and
+failover* below). A message from another laptop shows its author's name, batch and role, plus a small
+*via Laptop-name* label, and links to the author's account on every laptop.
 
 ### The protocol (TCP, 4-byte length + JSON per frame)
 
@@ -171,10 +173,50 @@ browser is a **client** of that node; signing up there doesn't make a new node. 
 
 ![Network map: laptops as squares, people online as dots](docs/screenshots/phase3-online-dots.png)
 
+### Account sync and failover (a laptop goes off, its people move)
+
+**Account sync.** Every account has an account ID (`users.user_uuid`) that is the same on every laptop, and a
+version (laptop + Lamport time). Sign-ups, profile edits, password and phone changes, role approvals, blocks and
+admin resets travel by the same TCP sync; the newest change wins. So an account made on one laptop logs in on
+any laptop with the same email and password. Also synced:
+
+- **Channel memberships** (joining a private channel once is enough everywhere).
+- **Removed accounts** (a rejected Teacher/CR request): a tombstone in `user_tombstones` removes the account on
+  every laptop and stops an old copy from coming back.
+- **Message authors:** `messages.author_uuid` links a synced message to the author's account on each laptop,
+  so people can remove their own messages there too.
+- **Same email on two laptops** made before they synced: the older account keeps it. The newer one gets a
+  placeholder (`dup-…@conflict.invalid`) and is blocked with a reason, on every laptop. Same for the student ID;
+  a clashing phone number is only freed. If you tested with the same account on two nodes before this update,
+  log in with the older one (or drop the second node's database once).
+- Passwords travel only as BCrypt hashes. The admin and demo accounts get fixed IDs made from their email.
+
+**Failover.** Logged-in pages call `/api/heartbeat` every 5 s (`failover.js`). The answer carries the other
+laptops' web addresses (the UDP beacon now includes `webPort`) and, once after login, a **resume token** that the
+browser keeps. If the heartbeat fails twice (about 10 s), the page shows *"This laptop stopped answering…"*,
+pings the other laptops and opens the first one that answers at `/resume`, carrying the token and any half-written
+message in the URL fragment (never sent to a server, removed from the address bar). There `/api/resume` checks the
+token and starts a login **without the password**: only the campus code (or the SMS code in SMS mode) is asked.
+
+- Every laptop stores only the token's SHA-256 hash (`resume_tokens`, shared by sync). Tokens last 7 days, work
+  once (a new one is issued after each login), and are revoked on logout, block, admin password reset or removal.
+- A browser that never logged in (or cleared its storage) has no token, so it gets the normal login.
+
+**Demo:** run two nodes (8080 and 8081), log in on a phone at `http://<laptop IP>:8080`, open a channel and start
+typing. Stop the 8080 node in IntelliJ: within about 10 s the phone shows the banner, moves to `:8081`, asks only
+the campus code, and opens the same channel with the half-written message still there. The network map shows the
+dot moving to the other laptop.
+
+**Limits:** all laptops must trust each other (a laptop could send any account or token; signing changes is future
+work), and a phone whose browser is closed moves only when it is opened again.
+
 **Tests:** `FrameCodecTest`, `MergeRulesTest` and `SyncSessionTest` run real TCP sockets between 2–4 in-memory
 laptops: removal and channel-delete spreading, concurrent channel edits, login settings spreading (newest wins,
 unknown keys refused), 60 random actions converging, the gossip threads, and the DbWriter queue.
 
+> **Account sync update:** nothing to do by hand. JPA adds the new columns and the `user_tombstones` and
+> `resume_tokens` tables; `SchemaUpgrade` gives older accounts and memberships an ID and a version so they travel.
+>
 > **Login check update:** nothing to do by hand either. JPA creates `app_settings` and the
 > `users.must_change_password` column on the next start, and the campus code starts as `246810`.
 >
@@ -284,7 +326,7 @@ On **/admin** (Overview) the *Login check* card has two choices; the newest choi
 - **CSRF protection:** every form carries a hidden `_csrf` token and JavaScript sends it as `X-CSRF-Token`;
   a POST without it gets 403 (`config/CsrfTokens`, `CsrfFormFields`, `CsrfInterceptor`)
 - **Unit tests** in `src/test`: phone numbers, university email check, batch from ID, block reasons, role rules, CSRF,
-  temporary passwords, campus codes, online presence and the HELLO beacon.
+  temporary passwords, campus codes, online presence, the HELLO beacon, account-sync rules and resume tokens.
   Run them in IntelliJ (right-click `src/test/java` → Run 'All Tests') or with `mvn test`.
 
 ### Phase 2 demo (about 4 minutes)
@@ -389,7 +431,9 @@ mvn spring-boot:run -Dspring-boot.run.profiles=node-b     # http://localhost:808
 mvn spring-boot:run -Dspring-boot.run.profiles=node-c     # http://localhost:8082, database bondhunet_c
 ```
 
-In IntelliJ: Run → Edit Configurations → copy the run config → *Active profiles* = `node-b`.
+In IntelliJ: Run → Edit Configurations → copy the run config (name it `node-b`) → **Program arguments** =
+`--spring.profiles.active=node-b` (IntelliJ Community has no *Active profiles* box; if the field is hidden,
+use *Modify options → Program arguments*). Run both configs at the same time; each gets its own Run tab.
 
 On **two real laptops**: connect both to the same Wi-Fi or phone hotspot and run the app normally on each.
 Allow Java through the firewall on **private networks** (UDP 4446 for discovery, TCP 9000 for sync).

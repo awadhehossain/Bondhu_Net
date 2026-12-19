@@ -72,7 +72,7 @@ public class DbWriter {
                 fresh.add(m);
             }
         }
-        SyncBatch filtered = new SyncBatch(batch.channels(), fresh, batch.settings());
+        SyncBatch filtered = batch.withMessages(fresh);
         if (filtered.isEmpty()) {
             return;
         }

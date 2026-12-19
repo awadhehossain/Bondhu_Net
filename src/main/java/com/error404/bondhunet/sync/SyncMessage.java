@@ -10,5 +10,5 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 public record SyncMessage(String uuid, String channel, String authorName, String authorBatch, String authorRole,
                           String originNodeId, String type, String content, long lamport, long createdAt,
                           boolean deleted, String deletedByName, String deletedOriginNodeId,
-                          Long deletedLamport, Long deletedAt) {
+                          Long deletedLamport, Long deletedAt, String authorUuid) {
 }

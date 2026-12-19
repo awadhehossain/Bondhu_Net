@@ -54,10 +54,14 @@ public class DiscoveryService implements SmartLifecycle {
 
     private final com.error404.bondhunet.service.PresenceService presence;
 
+    private final int webPort;
+
     public DiscoveryService(NetworkProperties props, NodeIdentity self, PeerService peerService,
                             MessageRepository messageRepository, ObjectMapper mapper,
-                            com.error404.bondhunet.service.PresenceService presence) {
+                            com.error404.bondhunet.service.PresenceService presence,
+                            @org.springframework.beans.factory.annotation.Value("${server.port:8080}") int webPort) {
         this.presence = presence;
+        this.webPort = webPort;
         this.props = props;
         this.self = self;
         this.peerService = peerService;
@@ -97,7 +101,7 @@ public class DiscoveryService implements SmartLifecycle {
             beaconExecutor = Executors.newSingleThreadScheduledExecutor(named("bn-beacon"));
             beaconExecutor.scheduleAtFixedRate(
                     new BeaconSender(socket, group, udp.port(), self, messageRepository, mapper, lastBeaconAt,
-                            presence::count),
+                            presence::count, webPort),
                     0, props.discovery().beaconIntervalMs(), TimeUnit.MILLISECONDS);
 
             cleanerExecutor = Executors.newSingleThreadScheduledExecutor(named("bn-peer-cleaner"));

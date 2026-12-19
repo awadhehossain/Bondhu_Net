@@ -15,6 +15,15 @@ public final class SyncIds {
      */
     public static final String PLACEHOLDER_ORIGIN = "00000000-0000-0000-0000-000000000000";
 
+    /**
+     * The admin and demo accounts get the same ID on every laptop (made from the email), so account
+     * sync sees one person, not one per laptop.
+     */
+    public static String seedUserUuid(String email) {
+        String key = "bondhunet-user:" + (email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT));
+        return java.util.UUID.nameUUIDFromBytes(key.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+    }
+
     private SyncIds() {
     }
 }

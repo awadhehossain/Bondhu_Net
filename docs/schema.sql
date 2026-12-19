@@ -21,7 +21,10 @@ CREATE TABLE users (
   must_change_password BIT NOT NULL DEFAULT 0,                 -- admin gave a temporary password; new one at next login
   password_hash VARCHAR(100) NOT NULL,
   theme ENUM('DARK','LIGHT') NOT NULL DEFAULT 'DARK',
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  user_uuid CHAR(36) UNIQUE,                   -- account sync: the same person on every laptop
+  origin_node_id CHAR(36),                     -- laptop that made the latest change
+  lamport_clock BIGINT NOT NULL DEFAULT 0      -- its Lamport time (newest change wins)
 );
 
 -- Two-step verification codes. Only a BCrypt hash is stored, never the code itself.
@@ -57,6 +60,8 @@ CREATE TABLE channel_members (
   user_id BIGINT NOT NULL,
   channel_id BIGINT NOT NULL,
   joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  origin_node_id CHAR(36),                     -- account sync: laptop where they joined
+  lamport_clock BIGINT NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id, channel_id),
   FOREIGN KEY (user_id) REFERENCES users(id),
   FOREIGN KEY (channel_id) REFERENCES channels(id)
@@ -69,6 +74,7 @@ CREATE TABLE messages (
   author_id BIGINT,                           -- NULL when the author is on another laptop
   author_name VARCHAR(100) NOT NULL,
   author_batch VARCHAR(10),                   -- copied, so synced messages still show batch
+  author_uuid CHAR(36),                       -- the author's account ID, links synced messages to the account
   author_role VARCHAR(10),                    -- and role (an admin's message can only be removed by an admin)
   origin_node_id CHAR(36) NOT NULL,
   type ENUM('CHAT','NOTICE') NOT NULL DEFAULT 'CHAT',
@@ -127,4 +133,24 @@ CREATE TABLE sync_log (
   message_count INT NOT NULL,
   started_at DATETIME NOT NULL,
   finished_at DATETIME
+);
+
+-- Account sync: a removed account (rejected request) stays removed on every laptop.
+CREATE TABLE user_tombstones (
+  user_uuid CHAR(36) PRIMARY KEY,
+  deleted_at DATETIME NOT NULL,
+  origin_node_id CHAR(36),
+  lamport_clock BIGINT NOT NULL DEFAULT 0
+);
+
+-- Failover login: only the SHA-256 hash of a browser's resume token, shared by sync.
+-- With it another laptop asks just the campus code; revoked on logout, block or admin reset.
+CREATE TABLE resume_tokens (
+  token_hash CHAR(64) PRIMARY KEY,
+  user_uuid CHAR(36) NOT NULL,
+  created_at DATETIME NOT NULL,
+  expires_at DATETIME NOT NULL,
+  revoked BIT NOT NULL DEFAULT 0,
+  origin_node_id CHAR(36),
+  lamport_clock BIGINT NOT NULL DEFAULT 0
 );

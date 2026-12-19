@@ -49,7 +49,7 @@ class InMemorySyncStore implements SyncStore {
         }
         String uuid = UUID.randomUUID().toString();
         messages.put(uuid, new SyncMessage(uuid, channel, "User of " + nodeId.substring(0, 4), "221", "STUDENT",
-                nodeId, "CHAT", text, ++clock, System.currentTimeMillis(), false, null, null, null, null));
+                nodeId, "CHAT", text, ++clock, System.currentTimeMillis(), false, null, null, null, null, null));
         return uuid;
     }
 
@@ -114,7 +114,7 @@ class InMemorySyncStore implements SyncStore {
                 sts.add(st);
             }
         }
-        return new SyncBatch(chs, ms, sts);
+        return new SyncBatch(chs, ms, sts, List.of(), List.of(), List.of());
     }
 
     @Override
@@ -177,7 +177,7 @@ class InMemorySyncStore implements SyncStore {
                 stCount++;
             }
         }
-        return new ApplyResult(chCount, added, removed, stCount);
+        return new ApplyResult(chCount, added, removed, stCount, 0);
     }
 
     // ---------- for checks ----------
@@ -221,6 +221,7 @@ class InMemorySyncStore implements SyncStore {
 
     private static SyncMessage tombstone(SyncMessage m, String by, String origin, long lamport) {
         return new SyncMessage(m.uuid(), m.channel(), m.authorName(), m.authorBatch(), m.authorRole(), m.originNodeId(),
-                m.type(), "", m.lamport(), m.createdAt(), true, by, origin, lamport, System.currentTimeMillis());
+                m.type(), "", m.lamport(), m.createdAt(), true, by, origin, lamport, System.currentTimeMillis(),
+                m.authorUuid());
     }
 }

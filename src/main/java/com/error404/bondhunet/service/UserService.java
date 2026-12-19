@@ -80,9 +80,11 @@ public class UserService {
         return userRepository.save(user);
     }
 
-    /** Creates a user directly (used by the demo data seeder). */
+    /**
+     * Demo and admin accounts (used by the data seeder). The batch comes from the ID, like for everyone
+     * else; the account ID comes from the email, so it's the same person on every laptop.
+     */
     @Transactional
-    /** Demo and admin accounts. The batch comes from the ID, like for everyone else. */
     public User create(String studentId, String email, String phone, String fullName, String department,
                        Role role, String rawPassword) {
         User user = new User();
@@ -94,6 +96,7 @@ public class UserService {
         user.setBatch(StudentIds.batchOf(studentId));
         user.setRole(role);
         user.setPasswordHash(passwordEncoder.encode(rawPassword));
+        user.seedStamp(com.error404.bondhunet.sync.SyncIds.seedUserUuid(user.getEmail()));
         return userRepository.save(user);
     }
 

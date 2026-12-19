@@ -35,21 +35,30 @@ public class JdbcSyncStore implements SyncStore {
     private static final String MESSAGE_COLUMNS = """
             m.message_uuid, c.name, m.author_name, m.author_batch, m.author_role, m.origin_node_id, m.type,
             m.content, m.lamport_clock, m.created_at, m.deleted, m.deleted_by_name, m.deleted_origin_node_id,
-            m.deleted_lamport, m.deleted_at
+            m.deleted_lamport, m.deleted_at, m.author_uuid
             """;
 
     private final DataSource dataSource;
     private final LongConsumer clock;
+    private final AccountSync accounts;
 
     @Autowired
-    public JdbcSyncStore(DataSource dataSource, LamportClock lamportClock) {
-        this(dataSource, lamportClock::observe);
+    public JdbcSyncStore(DataSource dataSource, LamportClock lamportClock,
+                         com.error404.bondhunet.network.NodeIdentity self) {
+        this(dataSource, lamportClock::observe, lamportClock::tick, self.getNodeId());
     }
 
     /** For tests: any data source, and a callback for every Lamport time received. */
     public JdbcSyncStore(DataSource dataSource, LongConsumer clock) {
+        this(dataSource, clock, () -> 0L, null);
+    }
+
+    /** tick and selfNodeId re-stamp an account here when account sync gives it a placeholder. */
+    public JdbcSyncStore(DataSource dataSource, LongConsumer clock, java.util.function.LongSupplier tick,
+                         String selfNodeId) {
         this.dataSource = dataSource;
         this.clock = clock;
+        this.accounts = new AccountSync(clock, tick, selfNodeId);
     }
 
     // ---------------------------------------------------------------- reading
@@ -65,6 +74,7 @@ public class JdbcSyncStore implements SyncStore {
                     SELECT origin_node_id, lamport_clock FROM channels WHERE origin_node_id IS NOT NULL
                     UNION ALL
                     SELECT origin_node_id, lamport_clock FROM app_settings WHERE origin_node_id IS NOT NULL
+                """ + AccountSync.SUMMARY_UNION + """
                 ) t
                 WHERE origin <> ?
                 GROUP BY origin
@@ -112,7 +122,8 @@ public class JdbcSyncStore implements SyncStore {
                     settings.add(st);
                 }
             }
-            return new SyncBatch(channels, sorted, settings);
+            return new SyncBatch(channels, sorted, settings, accounts.users(c, peerSummary),
+                    accounts.members(c, peerSummary), accounts.tokens(c, peerSummary));
         } catch (SQLException e) {
             throw new IllegalStateException("Couldn't read data to sync: " + e.getMessage(), e);
         }
@@ -166,7 +177,7 @@ public class JdbcSyncStore implements SyncStore {
                     SyncMessage m = new SyncMessage(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
                             rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8), rs.getLong(9),
                             millis(rs.getTimestamp(10)), rs.getBoolean(11), rs.getString(12), rs.getString(13),
-                            dl, deletedAt == null ? null : deletedAt.getTime());
+                            dl, deletedAt == null ? null : deletedAt.getTime(), rs.getString(16));
                     into.put(m.uuid(), m);
                 }
             }
@@ -184,6 +195,8 @@ public class JdbcSyncStore implements SyncStore {
                 int channels = 0;
                 int added = 0;
                 int removed = 0;
+                // Accounts first, so messages and memberships below can link to them
+                int accountChanges = accounts.applyUsers(c, batch.users());
                 List<SyncChannel> chs = new ArrayList<>(batch.channels());
                 chs.sort(Comparator.comparingLong(SyncChannel::lamport));
                 for (SyncChannel ch : chs) {
@@ -192,6 +205,7 @@ public class JdbcSyncStore implements SyncStore {
                     }
                     clock.accept(ch.lamport());
                 }
+                accountChanges += accounts.applyMembers(c, batch.members());
                 List<SyncMessage> msgs = new ArrayList<>(batch.messages());
                 msgs.sort(Comparator.comparingLong(SyncMessage::lamport));
                 for (SyncMessage m : msgs) {
@@ -212,8 +226,9 @@ public class JdbcSyncStore implements SyncStore {
                     }
                     clock.accept(st.lamport());
                 }
+                accountChanges += accounts.applyTokens(c, batch.tokens());
                 c.commit();
-                return new ApplyResult(channels, added, removed, settings);
+                return new ApplyResult(channels, added, removed, settings, accountChanges);
             } catch (SQLException | RuntimeException e) {
                 c.rollback();
                 throw e;
@@ -402,28 +417,31 @@ public class JdbcSyncStore implements SyncStore {
                 INSERT INTO messages (message_uuid, channel_id, author_id, author_name, author_batch, author_role,
                                       origin_node_id, type, content, lamport_clock, signature, verified,
                                       created_at, received_at, deleted, deleted_at, deleted_by_name,
-                                      deleted_origin_node_id, deleted_lamport)
-                VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, NOW(), ?, ?, ?, ?, ?)
+                                      deleted_origin_node_id, deleted_lamport, author_uuid)
+                VALUES (?, ?, (SELECT u.id FROM users u WHERE u.user_uuid = ?), ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, NOW(),
+                        ?, ?, ?, ?, ?, ?)
                 """)) {
             ps.setString(1, in.uuid());
             ps.setLong(2, channel.id());
-            ps.setString(3, in.authorName());
-            ps.setString(4, in.authorBatch());
-            ps.setString(5, in.authorRole());
-            ps.setString(6, in.originNodeId());
-            ps.setString(7, in.type() == null ? "CHAT" : in.type());
-            ps.setString(8, asDeleted ? "" : in.content());
-            ps.setLong(9, in.lamport());
-            ps.setTimestamp(10, new Timestamp(in.createdAt() > 0 ? in.createdAt() : System.currentTimeMillis()));
-            ps.setBoolean(11, asDeleted);
+            ps.setString(3, in.authorUuid());   // links to the same account here, if it has arrived
+            ps.setString(4, in.authorName());
+            ps.setString(5, in.authorBatch());
+            ps.setString(6, in.authorRole());
+            ps.setString(7, in.originNodeId());
+            ps.setString(8, in.type() == null ? "CHAT" : in.type());
+            ps.setString(9, asDeleted ? "" : in.content());
+            ps.setLong(10, in.lamport());
+            ps.setTimestamp(11, new Timestamp(in.createdAt() > 0 ? in.createdAt() : System.currentTimeMillis()));
+            ps.setBoolean(12, asDeleted);
             if (asDeleted) {
-                ps.setTimestamp(12, new Timestamp(in.deletedAt() != null ? in.deletedAt() : System.currentTimeMillis()));
+                ps.setTimestamp(13, new Timestamp(in.deletedAt() != null ? in.deletedAt() : System.currentTimeMillis()));
             } else {
-                ps.setNull(12, Types.TIMESTAMP);
+                ps.setNull(13, Types.TIMESTAMP);
             }
-            ps.setString(13, deletedBy);
-            ps.setString(14, deletedOrigin);
-            setLong(ps, 15, deletedLamport);
+            ps.setString(14, deletedBy);
+            ps.setString(15, deletedOrigin);
+            setLong(ps, 16, deletedLamport);
+            ps.setString(17, in.authorUuid() != null && in.authorUuid().length() <= 36 ? in.authorUuid() : null);
             ps.executeUpdate();
         }
     }

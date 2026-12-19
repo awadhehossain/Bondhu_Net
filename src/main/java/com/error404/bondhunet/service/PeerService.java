@@ -22,6 +22,9 @@ public class PeerService {
     /** nodeId -> online users in its last beacon; written by the UDP listener thread, read by web threads. */
     private final java.util.concurrent.ConcurrentHashMap<String, Integer> onlineByNode =
             new java.util.concurrent.ConcurrentHashMap<>();
+    /** nodeId -> web port from its last beacon (failover). */
+    private final java.util.concurrent.ConcurrentHashMap<String, Integer> webPortByNode =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     public PeerService(PeerRepository peerRepository) {
         this.peerRepository = peerRepository;
@@ -38,6 +41,19 @@ public class PeerService {
         peer.setStatus(PeerStatus.ONLINE);
         peerRepository.save(peer);
         onlineByNode.put(hello.nodeId(), Math.max(0, Math.min(hello.onlineUsers(), 10_000)));
+        if (hello.webPort() > 0 && hello.webPort() < 65_536) {
+            webPortByNode.put(hello.nodeId(), hello.webPort());
+        }
+    }
+
+    /** Where a browser opens that laptop, e.g. http://192.168.0.105:8080 (null if unknown or offline). */
+    public String webUrl(Peer peer) {
+        Integer port = webPortByNode.get(peer.getNodeId());
+        if (port == null || peer.getStatus() != PeerStatus.ONLINE || peer.getIpAddress() == null) {
+            return null;
+        }
+        String ip = peer.getIpAddress();
+        return "http://" + (ip.contains(":") ? "[" + ip + "]" : ip) + ":" + port;
     }
 
     /** People using BondhuNet through that laptop, from its last HELLO beacon (0 when it's offline). */

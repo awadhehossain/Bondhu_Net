@@ -22,16 +22,67 @@ public class SchemaUpgrade {
     private final JdbcTemplate jdbc;
     private final NodeIdentity self;
 
-    public SchemaUpgrade(JdbcTemplate jdbc, NodeIdentity self) {
+    private final com.error404.bondhunet.concurrency.LamportClock clock;
+
+    public SchemaUpgrade(JdbcTemplate jdbc, NodeIdentity self, com.error404.bondhunet.concurrency.LamportClock clock) {
         this.jdbc = jdbc;
         this.self = self;
+        this.clock = clock;
     }
 
     public void run() {
+        run(List.of());
+    }
+
+    /** seedEmails: the admin and demo accounts, which get the same account ID on every laptop. */
+    public void run(List<String> seedEmails) {
         widenEnum("users", "role", "'STUDENT','CR','TEACHER','ADMIN'");
         widenEnum("otp_codes", "purpose", "'REGISTER','LOGIN','RESET_PASSWORD','CHANGE_PHONE'");
         batchesFromIds();
         phase3Backfill();
+        accountSyncBackfill(seedEmails);
+    }
+
+    /**
+     * Account sync: accounts and memberships made before it existed get an account ID and a version
+     * (this laptop, a new Lamport time) so they travel to the other laptops; messages get their
+     * author's account ID. The admin and demo accounts get fixed IDs, the same on every laptop.
+     */
+    private void accountSyncBackfill(List<String> seedEmails) {
+        try {
+            int seeds = 0;
+            for (String email : seedEmails) {
+                seeds += jdbc.update("UPDATE users SET user_uuid = ?, origin_node_id = ?, lamport_clock = 1 "
+                                + "WHERE email = ? AND user_uuid IS NULL",
+                        com.error404.bondhunet.sync.SyncIds.seedUserUuid(email),
+                        com.error404.bondhunet.sync.SyncIds.SEED_ORIGIN, email.trim().toLowerCase(java.util.Locale.ROOT));
+            }
+            int users = 0;
+            for (Long id : jdbc.queryForList("SELECT id FROM users WHERE user_uuid IS NULL OR origin_node_id IS NULL",
+                    Long.class)) {
+                users += jdbc.update("UPDATE users SET user_uuid = COALESCE(user_uuid, ?), origin_node_id = ?, "
+                                + "lamport_clock = ? WHERE id = ?",
+                        java.util.UUID.randomUUID().toString(), self.getNodeId(), clock.tick(), id);
+            }
+            int members = 0;
+            for (java.util.Map<String, Object> row : jdbc.queryForList(
+                    "SELECT user_id, channel_id FROM channel_members WHERE origin_node_id IS NULL")) {
+                members += jdbc.update("UPDATE channel_members SET origin_node_id = ?, lamport_clock = ? "
+                                + "WHERE user_id = ? AND channel_id = ?",
+                        self.getNodeId(), clock.tick(), row.get("user_id"), row.get("channel_id"));
+            }
+            int messages = jdbc.update("""
+                    UPDATE messages m JOIN users u ON u.id = m.author_id
+                    SET m.author_uuid = u.user_uuid
+                    WHERE m.author_uuid IS NULL AND u.user_uuid IS NOT NULL
+                    """);
+            if (seeds + users + members + messages > 0) {
+                log.info("Database upgraded for account sync: {} demo/admin account(s), {} other account(s), "
+                        + "{} membership(s), {} message author link(s).", seeds, users, members, messages);
+            }
+        } catch (RuntimeException e) {
+            log.warn("Couldn't prepare older accounts for account sync ({}).", e.getMessage());
+        }
     }
 
     /**

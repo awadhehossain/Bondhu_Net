@@ -99,8 +99,9 @@ public class SyncService implements SmartLifecycle {
         workers = Executors.newFixedThreadPool(cfg.workers(),
                 r -> Thread.ofPlatform().name("bn-sync-" + n.incrementAndGet()).daemon(true).unstarted(r));
         dbWriter = new DbWriter(store, result -> log.info(
-                "Saved from sync: {} channel(s), {} new message(s), {} removal(s), {} setting(s)",
-                result.channels(), result.messagesAdded(), result.messagesRemoved(), result.settings()));
+                "Saved from sync: {} channel(s), {} new message(s), {} removal(s), {} setting(s), {} account change(s)",
+                result.channels(), result.messagesAdded(), result.messagesRemoved(), result.settings(),
+                result.accounts()));
         dbWriter.start();
 
         SyncContext ctx = new SyncContext(self.getNodeId(), self.getNodeName(), store, dbWriter::submit,

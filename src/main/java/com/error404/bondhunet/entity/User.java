@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 import java.time.LocalDateTime;
@@ -76,12 +77,53 @@ public class User {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    /** The same person on every laptop (account sync); the numeric id above is only this laptop's. */
+    @Column(name = "user_uuid", unique = true, columnDefinition = "CHAR(36)")
+    private String userUuid;
+
+    /** Laptop that made the latest change, and its Lamport time: the newest change wins in sync. */
+    @Column(name = "origin_node_id", columnDefinition = "CHAR(36)")
+    private String originNodeId;
+
+    @Column(name = "lamport_clock", nullable = false)
+    private long lamportClock;
+
     @PrePersist
     void onCreate() {
         if (createdAt == null) {
             createdAt = LocalDateTime.now();
         }
+        if (userUuid == null) {
+            userUuid = java.util.UUID.randomUUID().toString();
+        }
+        if (originNodeId == null) {
+            stamp();
+        }
     }
+
+    /** Every change made on this laptop (profile, password, role, block…) gets a new version. */
+    @PreUpdate
+    void onUpdate() {
+        stamp();
+    }
+
+    private void stamp() {
+        if (com.error404.bondhunet.sync.SyncStamps.ready()) {
+            originNodeId = com.error404.bondhunet.sync.SyncStamps.nodeId();
+            lamportClock = com.error404.bondhunet.sync.SyncStamps.tick();
+        }
+    }
+
+    /** Admin and demo accounts: the same ID and version on every laptop. */
+    public void seedStamp(String uuid) {
+        this.userUuid = uuid;
+        this.originNodeId = com.error404.bondhunet.sync.SyncIds.SEED_ORIGIN;
+        this.lamportClock = 1;
+    }
+
+    public String getUserUuid() { return userUuid; }
+    public String getOriginNodeId() { return originNodeId; }
+    public long getLamportClock() { return lamportClock; }
 
     /** First name only, e.g. "Awadhe Hossain" -> "Awadhe". */
     public String getFirstName() {

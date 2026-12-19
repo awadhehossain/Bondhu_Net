@@ -44,9 +44,11 @@ public class AuthFlowService {
     private final UserService userService;
     private final LoginCodeService loginCodes;
     private final int maxCampusTries;
+    private final ResumeTokenService resumeTokens;
 
     public AuthFlowService(OtpService otpService, UserService userService, LoginCodeService loginCodes,
-                           com.error404.bondhunet.config.AuthProperties props) {
+                           com.error404.bondhunet.config.AuthProperties props, ResumeTokenService resumeTokens) {
+        this.resumeTokens = resumeTokens;
         this.otpService = otpService;
         this.userService = userService;
         this.loginCodes = loginCodes;
@@ -70,7 +72,28 @@ public class AuthFlowService {
     }
 
     public void startLogin(User user, String next, HttpSession session) {
+        session.removeAttribute(SessionKeys.RESUME_USED);
         begin(PendingAuth.login(user.getId(), user.getEmail(), user.getPhone(), next), session, true);
+    }
+
+    /**
+     * Failover: the browser came from a laptop that went off, with a valid resume token. The password
+     * step is skipped; step 2 (campus code or SMS code) is still asked. The used token is revoked once
+     * the login finishes.
+     */
+    public void startResume(User user, String next, String usedTokenHash, HttpSession session) {
+        begin(PendingAuth.login(user.getId(), user.getEmail(), user.getPhone(), next), session, true);
+        session.setAttribute(SessionKeys.RESUME_USED, usedTokenHash);
+    }
+
+    /** The session now belongs to this user: a fresh resume token for the browser's next move. */
+    public void loggedIn(User user, HttpSession session) {
+        Object used = session.getAttribute(SessionKeys.RESUME_USED);
+        if (used instanceof String hash) {
+            resumeTokens.revoke(hash);
+            session.removeAttribute(SessionKeys.RESUME_USED);
+        }
+        resumeTokens.issue(user, session);
     }
 
     /**
@@ -222,6 +245,7 @@ public class AuthFlowService {
                     "/reset-password", null, user.getTheme());
         }
         session.setAttribute(SessionKeys.USER_ID, user.getId());
+        loggedIn(user, session);
         return new VerifyOutcome(Status.VERIFIED, "You're verified", subtitle, redirect, null, user.getTheme());
     }
 
