@@ -22,6 +22,9 @@ public class PeerService {
     /** nodeId -> online users in its last beacon; written by the UDP listener thread, read by web threads. */
     private final java.util.concurrent.ConcurrentHashMap<String, Integer> onlineByNode =
             new java.util.concurrent.ConcurrentHashMap<>();
+    /** nodeId -> did its last beacon carry a valid HMAC (same network key)? */
+    private final java.util.concurrent.ConcurrentHashMap<String, Boolean> beaconOkByNode =
+            new java.util.concurrent.ConcurrentHashMap<>();
     /** nodeId -> web port from its last beacon (failover). */
     private final java.util.concurrent.ConcurrentHashMap<String, Integer> webPortByNode =
             new java.util.concurrent.ConcurrentHashMap<>();
@@ -30,8 +33,10 @@ public class PeerService {
         this.peerRepository = peerRepository;
     }
 
+    /** verified: the beacon's HMAC matches our network key. */
     @Transactional
-    public void recordHello(HelloPacket hello, String ipAddress) {
+    public void recordHello(HelloPacket hello, String ipAddress, boolean verified) {
+        beaconOkByNode.put(hello.nodeId(), verified);
         Peer peer = peerRepository.findByNodeId(hello.nodeId()).orElseGet(Peer::new);
         peer.setNodeId(hello.nodeId());
         peer.setNodeName(trim(hello.nodeName()));
@@ -46,11 +51,17 @@ public class PeerService {
         }
     }
 
+    /** False when its beacon was signed with another network key: never synced with, shown as Rejected. */
+    public boolean beaconVerified(Peer peer) {
+        return beaconOkByNode.getOrDefault(peer.getNodeId(), false);
+    }
+
     /** Where a browser opens that laptop, e.g. http://192.168.0.105:8080 (null if unknown or offline). */
     public String webUrl(Peer peer) {
         Integer port = webPortByNode.get(peer.getNodeId());
-        if (port == null || peer.getStatus() != PeerStatus.ONLINE || peer.getIpAddress() == null) {
-            return null;
+        if (port == null || peer.getStatus() != PeerStatus.ONLINE || peer.getIpAddress() == null
+                || !beaconVerified(peer)) {
+            return null; // browsers (and their resume tokens) only ever move to a verified laptop
         }
         String ip = peer.getIpAddress();
         return "http://" + (ip.contains(":") ? "[" + ip + "]" : ip) + ":" + port;

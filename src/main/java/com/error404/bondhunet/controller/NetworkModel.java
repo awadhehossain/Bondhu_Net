@@ -47,10 +47,16 @@ public class NetworkModel {
         // People using BondhuNet through this laptop, and through each other laptop (from its beacon)
         model.addAttribute("onlineHere", presence.count());
         Map<String, Integer> onlineByPeer = new HashMap<>();
+        Map<String, String> trustByPeer = new HashMap<>();
         for (Peer p : peers) {
             onlineByPeer.put(p.getNodeId(), peerService.onlineUsers(p));
+            trustByPeer.put(p.getNodeId(), syncService.trustOf(p));
         }
         model.addAttribute("onlineByPeer", onlineByPeer);
+        // Peer verification: VERIFIED / REJECTED / CHECKING per laptop, and this laptop's key fingerprint
+        model.addAttribute("trustByPeer", trustByPeer);
+        model.addAttribute("keyFingerprint", syncService.networkKeyFingerprint());
+        model.addAttribute("defaultNetworkKey", syncService.usesDefaultNetworkKey());
     }
 
     /** "4 s ago · sent 3, got 5" for each laptop we have synced with. */

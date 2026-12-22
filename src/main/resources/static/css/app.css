@@ -238,6 +238,10 @@
 }
 .mini-mesh .ping { transform-box: fill-box; transform-origin: center; }
 
+/* Peer verification: a laptop with another network key */
+.mini-mesh .peer-node--rejected { fill: var(--danger); filter: none; }
+.mini-mesh .link--rejected { stroke: var(--danger); stroke-opacity: 0.45; stroke-dasharray: 2 3; }
+
 /* People online: one small dot per person, joined to the laptop they use */
 .mini-mesh .user-link { stroke: var(--accent); stroke-opacity: 0.3; stroke-width: 0.8; }
 .mini-mesh .user-dot { fill: var(--accent); fill-opacity: 0.85; }

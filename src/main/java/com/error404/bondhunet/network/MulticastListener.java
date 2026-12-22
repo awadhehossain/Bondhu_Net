@@ -25,9 +25,11 @@ public class MulticastListener implements Runnable {
     private final PeerService peerService;
     private final ObjectMapper mapper;
     private final BooleanSupplier running;
+    private final com.error404.bondhunet.sync.PeerAuth auth;
 
     public MulticastListener(MulticastSocket socket, NodeIdentity self, PeerService peerService,
-                             ObjectMapper mapper, BooleanSupplier running) {
+                             ObjectMapper mapper, BooleanSupplier running, com.error404.bondhunet.sync.PeerAuth auth) {
+        this.auth = auth;
         this.socket = socket;
         this.self = self;
         this.peerService = peerService;
@@ -61,7 +63,8 @@ public class MulticastListener implements Runnable {
             if (!hello.isValid() || self.getNodeId().equals(hello.nodeId())) {
                 return; // ignore junk and our own beacon
             }
-            peerService.recordHello(hello, packet.getAddress().getHostAddress());
+            // Kept even with a wrong HMAC, so the Network page can show it as "Rejected"; it is never synced with
+            peerService.recordHello(hello, packet.getAddress().getHostAddress(), auth.checkBeacon(hello));
         } catch (Exception e) {
             log.debug("Ignored a bad packet: {}", e.getMessage());
         }

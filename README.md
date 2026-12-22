@@ -101,10 +101,14 @@ profile and password changes, roles, blocks, channel memberships and failover to
 failover* below). A message from another laptop shows its author's name, batch and role, plus a small
 *via Laptop-name* label, and links to the author's account on every laptop.
 
-### The protocol (TCP, 4-byte length + JSON per frame)
+### The protocol (TCP, 4-byte length + JSON per frame, + a 32-byte HMAC after the handshake)
 
 ```
 client (started it)                        server
+  AUTH {nodeId, nonce C}          ─────▶
+                                  ◀─────   AUTH {nodeId, nonce S, proof S}
+  AUTH {proof C}                  ─────▶                (both proved they know the network key)
+  ─────────────── from here every frame also carries an HMAC ───────────────
   HELLO {nodeId, summary}         ─────▶
                                   ◀─────   HELLO {nodeId, summary}     (or BUSY: already syncing)
                                   ◀─────   BATCH {what the client lacks}
@@ -114,6 +118,37 @@ client (started it)                        server
 
 The **summary** is a version vector: for every laptop, the highest Lamport time I have from it.
 Comparing summaries tells each side exactly what the other is missing, so a second sync right after sends nothing.
+
+### Peer verification: how a laptop knows the other one is ours
+
+All laptops of one campus network share one secret, the **network key** (`bondhunet.security.network-key` in
+`application.properties`, like a Wi-Fi password). It is never sent. Instead, before any data moves:
+
+1. **Challenge–response, both ways.** Each side sends a fresh random nonce (16 bytes). Each answers with
+   `proof = HMAC-SHA256(key, role | nonce C | nonce S | sender ID | receiver ID)`. Only a laptop that knows the key
+   can make it; new nonces every time make a recorded proof useless (no replay), and the role and IDs stop a proof
+   from being bounced back. The server proves itself first, so the client never talks to a fake server.
+2. **Wrong key → rejected, nothing sent.** Both sides stop before HELLO, so the stranger gets no messages,
+   accounts or tokens. The Network page shows it as **Rejected: different key** (red on the map, no sync line),
+   and the console prints `Peer … rejected: …`.
+3. **Every frame is signed.** From HELLO on, each frame carries `HMAC(session key, frame number + JSON)`; the
+   session key comes from the key and both nonces. A frame changed, repeated or reordered on the way fails and
+   the session stops.
+4. **Signed beacons.** The UDP HELLO beacon carries an HMAC too, so a laptop without the key can't appear on the map
+   as a normal laptop, and **failover only moves people to verified laptops**.
+
+The Network page shows *Peer verification: on · network key fingerprint `xxxxxxxx`* (the first 8 hex digits of
+SHA-256 of the key). Same fingerprint on two laptops = same key. If a laptop still uses the default key, a warning
+says to set your own on every laptop.
+
+**Demo (1 minute):** start node-b with one more program argument, `--bondhunet.security.network-key=wrong`. Within a
+few seconds both Network pages show the other laptop as **Rejected: different key**, the fingerprints differ, and a
+message posted on 8080 never reaches 8081. Remove the argument, restart node-b → **Verified ✓** and it catches up.
+
+**Viva answer:** *"Every laptop must prove it knows our shared network key with an HMAC challenge–response before
+any data is exchanged, in both directions; then every frame is HMAC-signed, so a laptop without the key is
+rejected and a changed frame is caught."* What it doesn't do: hide the data from someone listening on the Wi-Fi
+(frames are signed, not encrypted; TLS would be the next step), and a laptop that has the key is fully trusted.
 
 ### Threads (all in `sync/`, started by `SyncService` when the app is ready, stopped on shutdown)
 
@@ -207,12 +242,15 @@ typing. Stop the 8080 node in IntelliJ: within about 10 s the phone shows the ba
 the campus code, and opens the same channel with the half-written message still there. The network map shows the
 dot moving to the other laptop.
 
-**Limits:** all laptops must trust each other (a laptop could send any account or token; signing changes is future
-work), and a phone whose browser is closed moves only when it is opened again.
+**Limits:** only laptops with the network key take part (see *Peer verification*), but such a laptop is fully
+trusted (signing each change by its author is future work), and a phone whose browser is closed moves only when
+it is opened again.
 
 **Tests:** `FrameCodecTest`, `MergeRulesTest` and `SyncSessionTest` run real TCP sockets between 2–4 in-memory
 laptops: removal and channel-delete spreading, concurrent channel edits, login settings spreading (newest wins,
 unknown keys refused), 60 random actions converging, the gossip threads, and the DbWriter queue.
+`PeerVerificationTest`: same key syncs, a laptop with another key is rejected on both sides and gets nothing, a
+changed, swapped or wrongly keyed frame is caught, proofs and beacons fail with another key.
 
 > **Account sync update:** nothing to do by hand. JPA adds the new columns and the `user_tombstones` and
 > `resume_tokens` tables; `SchemaUpgrade` gives older accounts and memberships an ID and a version so they travel.
@@ -398,7 +436,8 @@ All of this lives in `network/` and starts and stops with Spring Boot (`Discover
 | `bn-gossip` | `GossipScheduler` | Phase 3: every 5 s, starts sessions with 1–2 random online peers. |
 | `bn-db-writer` | `DbWriter` | Phase 3: the single consumer that writes synced data to MySQL. |
 
-**HELLO packet (UDP, JSON):** `{"type":"HELLO","nodeId":"…","nodeName":"…","tcpPort":9000,"messageCount":42}`
+**HELLO packet (UDP, JSON):** `{"type":"HELLO","nodeId":"…","nodeName":"…","tcpPort":9000,"messageCount":42,"onlineUsers":3,"webPort":8080,"mac":"…"}`
+(`mac` = HMAC-SHA256 of the other fields with the network key; a beacon without a valid one is never synced with.)
 
 **Why multicast?** One packet reaches every laptop that joined the group. There's no need to know anyone's
 IP address in advance, and no central server.
@@ -437,6 +476,7 @@ use *Modify options → Program arguments*). Run both configs at the same time; 
 
 On **two real laptops**: connect both to the same Wi-Fi or phone hotspot and run the app normally on each.
 Allow Java through the firewall on **private networks** (UDP 4446 for discovery, TCP 9000 for sync).
+Use the **same network key** on every laptop (`bondhunet.security.network-key`), or they reject each other.
 
 The nodes sync with each other automatically (Phase 3). **Network → Sync now** starts a round right away.
 
@@ -451,6 +491,7 @@ The nodes sync with each other automatically (Phase 3). **Network → Sync now**
 | No SMS arrives | SMS is off by default: the code is in the console (`[DEV MODE]`). With the Android gateway, check that the phone is on the same Wi-Fi, Local Server is on, the address/password match, and the SIM has SMS balance. Errors appear in the console as `SMS gateway answered HTTP …` |
 | `Unknown column 'phone'` or startup errors about `users` | Drop the `bondhunet` database once; it's recreated with the new columns |
 | Laptops see each other on the Network page but never sync ("couldn't connect") | The firewall blocks TCP 9000. Allow Java on private networks, or open TCP 9000 (9001, 9002 for node-b/c) |
+| A laptop shows **Rejected: different key** | The two laptops have different `bondhunet.security.network-key` values (compare the fingerprints on the Network page). Set the same key on both and restart |
 | `TCP port 9000 is busy` on the Network page | Another BondhuNet (or another program) uses it. Stop it, or set `bondhunet.tcp.port` to a free port |
 | Demo messages appear twice after syncing | The databases were made before Phase 3. Drop `bondhunet` and `bondhunet_b` once |
 | `Data truncated for column 'role'` when the app starts | The `role` column doesn't know `ADMIN` yet. In phpMyAdmin → SQL run `ALTER TABLE bondhunet.users MODIFY role ENUM('STUDENT','CR','TEACHER','ADMIN') NOT NULL;` or drop the database once |

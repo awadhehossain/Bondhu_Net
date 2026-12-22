@@ -13,7 +13,7 @@ class HelloPacketTest {
 
     @Test
     void theBeaconCarriesHowManyPeopleAreOnline() throws Exception {
-        HelloPacket sent = new HelloPacket(HelloPacket.TYPE, ID, "Laptop-A", 9000, 42, 7, 8081);
+        HelloPacket sent = new HelloPacket(HelloPacket.TYPE, ID, "Laptop-A", 9000, 42, 7, 8081, null);
         HelloPacket got = mapper.readValue(mapper.writeValueAsBytes(sent), HelloPacket.class);
         assertEquals(7, got.onlineUsers());
         assertEquals(8081, got.webPort());

@@ -263,11 +263,14 @@
       var angle = (Math.PI * 2 * i) / Math.max(shown.length, 1) - Math.PI / 2;
       var x = cx + Math.cos(angle) * 96;
       var y = cy + Math.sin(angle) * 58;
-      var live = p.status === "ONLINE";
-      layer.links.appendChild(el("line", { x1: cx, y1: cy, x2: x, y2: y, "class": live ? "link link--live" : "link" }));
+      var rejected = p.trust === "REJECTED";   // different network key: never synced with
+      var live = p.status === "ONLINE" && !rejected;
+      layer.links.appendChild(el("line", { x1: cx, y1: cy, x2: x, y2: y,
+        "class": rejected ? "link link--rejected" : live ? "link link--live" : "link" }));
       var node = el("rect", { x: x - 4, y: y - 4, width: 8, height: 8, rx: 1.5,
-        "class": live ? "peer-node" : "peer-node peer-node--off" });
-      node.appendChild(el("title", {}, p.nodeName + (live ? " · " + p.onlineUsers + " online" : " · offline")));
+        "class": rejected ? "peer-node peer-node--rejected" : live ? "peer-node" : "peer-node peer-node--off" });
+      node.appendChild(el("title", {}, p.nodeName + (rejected ? " · rejected: different network key"
+        : live ? " · verified · " + p.onlineUsers + " online" : " · offline")));
       layer.nodes.appendChild(node);
       if (live) blips.push({ el: node, angle: angleOf(x, y) });
       var below = Math.sin(angle) <= 0.3;
@@ -343,7 +346,8 @@
       var li = document.createElement("li");
       li.className = "peer";
       var dot = document.createElement("span");
-      dot.className = "dot " + (p.status === "ONLINE" ? "dot--online" : "dot--offline");
+      dot.className = "dot " + (p.trust === "REJECTED" ? "dot--rejected"
+        : p.status === "ONLINE" ? "dot--online" : "dot--offline");
       var box = document.createElement("div");
       var name = document.createElement("strong");
       name.textContent = p.nodeName;
@@ -352,7 +356,8 @@
       meta.textContent = p.ipAddress + ":" + p.tcpPort + " · " +
         (p.status === "ONLINE" ? "seen " + p.lastSeenSecondsAgo + " s ago" : "offline") +
         (p.lastSyncSecondsAgo != null ? " · synced " + p.lastSyncSecondsAgo + " s ago" : "") +
-        (p.status === "ONLINE" && p.onlineUsers ? " · " + p.onlineUsers + " online" : "");
+        (p.status === "ONLINE" && p.onlineUsers ? " · " + p.onlineUsers + " online" : "") +
+        (p.trust === "VERIFIED" ? " · verified ✓" : p.trust === "REJECTED" ? " · rejected: different key" : "");
       box.appendChild(name);
       box.appendChild(meta);
       li.appendChild(dot);

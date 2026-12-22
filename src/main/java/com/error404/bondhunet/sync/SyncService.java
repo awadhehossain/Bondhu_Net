@@ -50,6 +50,9 @@ public class SyncService implements SmartLifecycle {
     private final PeerService peerService;
     private final SyncLogRepository syncLogRepository;
     private final ObjectMapper mapper;
+    private final PeerAuth auth;
+    /** nodeId -> result of the last network-key check in a sync session (true = verified). */
+    private final Map<String, Boolean> verifiedByPeer = new ConcurrentHashMap<>();
 
     private final Set<String> activePeers = ConcurrentHashMap.newKeySet();
     private final Map<String, PeerSync> lastByPeer = new ConcurrentHashMap<>();
@@ -64,7 +67,8 @@ public class SyncService implements SmartLifecycle {
     private volatile String status = "Starting…";
 
     public SyncService(NetworkProperties props, NodeIdentity self, SyncStore store, PeerService peerService,
-                       SyncLogRepository syncLogRepository, ObjectMapper mapper) {
+                       SyncLogRepository syncLogRepository, ObjectMapper mapper, PeerAuth auth) {
+        this.auth = auth;
         this.props = props;
         this.self = self;
         this.store = store;
@@ -105,7 +109,8 @@ public class SyncService implements SmartLifecycle {
         dbWriter.start();
 
         SyncContext ctx = new SyncContext(self.getNodeId(), self.getNodeName(), store, dbWriter::submit,
-                mapper, activePeers, cfg.readTimeoutMs());
+                mapper, activePeers, cfg.readTimeoutMs(), auth);
+        auth.logOnStartup();
         server = new TcpSyncServer(self.getTcpPort(), workers, ctx, this::record);
         try {
             server.start();
@@ -174,6 +179,26 @@ public class SyncService implements SmartLifecycle {
         return gossip == null ? getGossipIntervalMs() : gossip.nextRoundInMs();
     }
 
+    /**
+     * VERIFIED: it proved it knows the network key in a sync session. REJECTED: wrong key (its beacon or
+     * its handshake failed). CHECKING: not synced with yet.
+     */
+    public String trustOf(com.error404.bondhunet.entity.Peer peer) {
+        if (!peerService.beaconVerified(peer)) {
+            return "REJECTED";
+        }
+        Boolean verified = verifiedByPeer.get(peer.getNodeId());
+        return verified == null ? "CHECKING" : verified ? "VERIFIED" : "REJECTED";
+    }
+
+    public String networkKeyFingerprint() {
+        return auth.fingerprint();
+    }
+
+    public boolean usesDefaultNetworkKey() {
+        return auth.usesDefaultKey();
+    }
+
     public Optional<PeerSync> lastSync(String nodeId) {
         return Optional.ofNullable(lastByPeer.get(nodeId));
     }
@@ -200,6 +225,7 @@ public class SyncService implements SmartLifecycle {
     private List<GossipScheduler.Target> targets() {
         return peerService.online().stream()
                 .filter(p -> !p.getNodeId().equals(self.getNodeId()))
+                .filter(peerService::beaconVerified)   // a laptop without our network key isn't even asked
                 .map(p -> new GossipScheduler.Target(p.getNodeId(), p.getNodeName(), p.getIpAddress(), p.getTcpPort()))
                 .toList();
     }
@@ -210,6 +236,7 @@ public class SyncService implements SmartLifecycle {
             return;
         }
         if (r.ok()) {
+            verifiedByPeer.put(r.peerNodeId(), true);
             lastByPeer.put(r.peerNodeId(), new PeerSync(r.finishedAt(), true, r.sent(), r.received(), null));
             totalSent.addAndGet(r.sent());
             totalReceived.addAndGet(r.received());
@@ -218,6 +245,11 @@ public class SyncService implements SmartLifecycle {
                         r.received(), r.finishedAt() - r.startedAt(), Thread.currentThread().getName());
                 saveLog(r);
             }
+        } else if (r.rejected()) {
+            verifiedByPeer.put(r.peerNodeId(), false);
+            lastByPeer.compute(r.peerNodeId(), (id, old) -> new PeerSync(
+                    old == null ? 0 : old.at(), false, 0, 0, r.error()));
+            log.warn("Sync with {} refused. {}", r.peerName(), r.error());
         } else if (r.error() == null || !r.error().startsWith("busy")) {
             lastByPeer.compute(r.peerNodeId(), (id, old) -> new PeerSync(
                     old == null ? 0 : old.at(), false, 0, 0, r.error()));

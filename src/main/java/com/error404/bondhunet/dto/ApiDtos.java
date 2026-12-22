@@ -59,22 +59,26 @@ public final class ApiDtos {
     }
 
     /** A laptop nearby, with its last sync (lastSyncSecondsAgo is null when we haven't synced yet). */
-    /** onlineUsers: people using BondhuNet through that laptop right now (from its UDP beacon). */
+    /**
+     * onlineUsers: people using BondhuNet through that laptop right now (from its UDP beacon).
+     * trust: VERIFIED (proved it has our network key), REJECTED (different key) or CHECKING.
+     */
     public record PeerView(String nodeName, String ipAddress, int tcpPort, String status, long lastSeenSecondsAgo,
                            Long lastSyncSecondsAgo, boolean lastSyncOk, int lastSent, int lastReceived,
-                           int onlineUsers) {
-        public static PeerView of(Peer p, SyncService.PeerSync sync, int onlineUsers) {
+                           int onlineUsers, String trust) {
+        public static PeerView of(Peer p, SyncService.PeerSync sync, int onlineUsers, String trust) {
             long ago = Math.max(0, Duration.between(p.getLastSeen(), LocalDateTime.now()).toSeconds());
             Long syncAgo = sync == null || sync.at() == 0 ? null
                     : Math.max(0, (System.currentTimeMillis() - sync.at()) / 1000);
             return new PeerView(p.getNodeName(), p.getIpAddress(), p.getTcpPort(), p.getStatus().name(), ago,
                     syncAgo, sync != null && sync.ok(), sync == null ? 0 : sync.sent(), sync == null ? 0 : sync.received(),
-                    onlineUsers);
+                    onlineUsers, trust);
         }
     }
 
+    /** keyFingerprint: first 8 hex digits of SHA-256(network key); the same on every laptop of one network. */
     public record SyncView(boolean running, String status, long gossipIntervalMs, long nextSyncInMs,
-                           long totalSent, long totalReceived, int queued) {
+                           long totalSent, long totalReceived, int queued, String keyFingerprint) {
     }
 
     public record NodeView(String nodeId, String nodeName, int tcpPort) {

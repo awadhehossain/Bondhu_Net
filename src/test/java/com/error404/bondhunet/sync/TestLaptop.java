@@ -31,13 +31,22 @@ class TestLaptop implements AutoCloseable {
         this(name, null);
     }
 
-    /** @param writer when given, received batches go through a DbWriter thread (as in the app) */
+    static final String KEY = "test-network-key";
+
     TestLaptop(String name, DbWriter writer) throws IOException {
+        this(name, writer, KEY);
+    }
+
+    /**
+     * @param writer when given, received batches go through a DbWriter thread (as in the app)
+     * @param networkKey the shared secret; a laptop with another key must be rejected
+     */
+    TestLaptop(String name, DbWriter writer, String networkKey) throws IOException {
         this.name = name;
         this.nodeId = UUID.nameUUIDFromBytes(name.getBytes()).toString();
         this.store = new InMemorySyncStore(nodeId);
         this.ctx = new SyncContext(nodeId, name, store, writer != null ? writer::submit : store::apply,
-                new ObjectMapper(), active, 5_000);
+                new ObjectMapper(), active, 5_000, new PeerAuth(networkKey));
         this.server = new TcpSyncServer(0, workers, ctx, this::remember);
         server.start();
     }

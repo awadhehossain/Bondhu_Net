@@ -13,19 +13,27 @@ import java.net.Socket;
 /**
  * One sync conversation over a TCP socket, as client (the laptop that started it) or server.
  * <pre>
- * client                                   server
- *   HELLO {my summary}           ------>
- *                                <------   HELLO {my summary}      (or BUSY)
- *                                <------   BATCH {what you lack}
- *   BATCH {what you lack}        ------>
- *                                <------   BYE {how many I got}
+ * client                                        server
+ *   AUTH {my id, nonce C}             ------>
+ *                                     <------   AUTH {my id, nonce S, proof S}    (or BUSY)
+ *   AUTH {proof C}                    ------>
+ *   ---- from here every frame carries an HMAC made with the session key ----
+ *   HELLO {my summary}                ------>
+ *                                     <------   HELLO {my summary}                (or BUSY)
+ *                                     <------   BATCH {what you lack}
+ *   BATCH {what you lack}             ------>
+ *                                     <------   BYE {how many I got}
  * </pre>
+ * proof = HMAC(network key, role | nonce C | nonce S | sender | receiver): only a laptop that knows the
+ * shared network key can make it, and new nonces every time make an old proof useless. A wrong proof
+ * ends the session on both sides as "Rejected", and nothing is exchanged.
  * Each side compares the other's summary (version vector) with its own data and sends only what
  * is missing. Received batches go to the DbWriter queue; this thread never writes to MySQL itself.
  */
 public final class SyncSession {
 
     private static final Logger log = LoggerFactory.getLogger(SyncSession.class);
+    private static final String WRONG_KEY = "the other laptop has a different network key";
 
     private SyncSession() {
     }
@@ -33,34 +41,56 @@ public final class SyncSession {
     /** The side that connected. The caller has already put the peer in {@code activePeers}. */
     public static SyncResult runClient(Socket socket, String peerNodeId, String peerName, SyncContext ctx) {
         long started = System.currentTimeMillis();
+        String peerId = peerNodeId;
+        String name = peerName;
         try (socket;
              DataInputStream in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
              DataOutputStream out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()))) {
             socket.setSoTimeout(ctx.readTimeoutMs());
+            PeerAuth auth = ctx.auth();
 
-            FrameCodec.send(out, ctx.mapper(), SyncFrame.hello(ctx.nodeId(), ctx.nodeName(), ctx.store().summary()));
-            SyncFrame hello = FrameCodec.receive(in, ctx.mapper());
+            // 1. Handshake: prove we both know the network key
+            String myNonce = auth.newNonce();
+            FrameCodec.send(out, ctx.mapper(), SyncFrame.auth(ctx.nodeId(), ctx.nodeName(), myNonce, null));
+            SyncFrame answer = FrameCodec.receive(in, ctx.mapper());
+            if (answer.is(SyncFrame.BUSY)) {
+                return SyncResult.failed(peerNodeId, peerName, true, "busy: " + answer.reason(), started);
+            }
+            expect(answer, SyncFrame.AUTH);
+            checkProtocol(answer);
+            peerId = answer.nodeId() != null ? answer.nodeId() : peerNodeId;
+            name = answer.nodeName() != null ? answer.nodeName() : peerName;
+            String theirNonce = nonce(answer);
+            if (!auth.checkProof(answer.proof(), "server", myNonce, theirNonce, peerId, ctx.nodeId())) {
+                // Tell the server too, so both laptops show "Rejected"
+                FrameCodec.send(out, ctx.mapper(), SyncFrame.auth(ctx.nodeId(), ctx.nodeName(), null, null));
+                return SyncResult.failed(peerId, name, true, PeerAuth.REJECTED + WRONG_KEY, started);
+            }
+            FrameCodec.send(out, ctx.mapper(), SyncFrame.auth(ctx.nodeId(), ctx.nodeName(), null,
+                    auth.proof("client", myNonce, theirNonce, ctx.nodeId(), peerId)));
+            SecureFrames frames = new SecureFrames(in, out, ctx.mapper(), auth.sessionKey(myNonce, theirNonce));
+
+            // 2. Sync, every frame signed
+            frames.send(SyncFrame.hello(ctx.nodeId(), ctx.nodeName(), ctx.store().summary()));
+            SyncFrame hello = frames.receive();
             if (hello.is(SyncFrame.BUSY)) {
-                return SyncResult.failed(peerNodeId, peerName, true, "busy: " + hello.reason(), started);
+                return SyncResult.failed(peerId, name, true, "busy: " + hello.reason(), started);
             }
             expect(hello, SyncFrame.HELLO);
-            checkProtocol(hello);
-            String peerId = hello.nodeId() != null ? hello.nodeId() : peerNodeId;
-            String name = hello.nodeName() != null ? hello.nodeName() : peerName;
 
-            SyncFrame theirs = FrameCodec.receive(in, ctx.mapper());
+            SyncFrame theirs = frames.receive();
             expect(theirs, SyncFrame.BATCH);
             int received = deliver(theirs.batch(), ctx);
 
             SyncBatch mine = ctx.store().newerThan(hello.summary());
-            FrameCodec.send(out, ctx.mapper(), SyncFrame.batch(mine));
+            frames.send(SyncFrame.batch(mine));
 
-            expect(FrameCodec.receive(in, ctx.mapper()), SyncFrame.BYE);
+            expect(frames.receive(), SyncFrame.BYE);
             return new SyncResult(peerId, name, true, mine.size(), received, true, null, started,
                     System.currentTimeMillis());
         } catch (IOException | RuntimeException e) {
-            log.debug("Sync with {} failed: {}", peerName, e.toString());
-            return SyncResult.failed(peerNodeId, peerName, true, e.getMessage(), started);
+            log.debug("Sync with {} failed: {}", name, e.toString());
+            return SyncResult.failed(peerId, name, true, e.getMessage(), started);
         }
     }
 
@@ -74,35 +104,51 @@ public final class SyncSession {
              DataInputStream in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
              DataOutputStream out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()))) {
             socket.setSoTimeout(ctx.readTimeoutMs());
+            PeerAuth auth = ctx.auth();
 
-            SyncFrame hello = FrameCodec.receive(in, ctx.mapper());
-            expect(hello, SyncFrame.HELLO);
-            checkProtocol(hello);
-            peerId = hello.nodeId();
-            peerName = hello.nodeName() != null ? hello.nodeName() : peerName;
+            // 1. Handshake
+            SyncFrame first = FrameCodec.receive(in, ctx.mapper());
+            checkProtocol(first);
+            expect(first, SyncFrame.AUTH);
+            peerId = first.nodeId();
+            peerName = first.nodeName() != null ? first.nodeName() : peerName;
             if (peerId == null || peerId.equals(ctx.nodeId())) {
                 FrameCodec.send(out, ctx.mapper(), SyncFrame.busy("same laptop"));
                 return SyncResult.failed(peerId, peerName, false, "same laptop", started);
             }
+            String theirNonce = nonce(first);
+            String myNonce = auth.newNonce();
+            FrameCodec.send(out, ctx.mapper(), SyncFrame.auth(ctx.nodeId(), ctx.nodeName(), myNonce,
+                    auth.proof("server", theirNonce, myNonce, ctx.nodeId(), peerId)));
+            SyncFrame proof = FrameCodec.receive(in, ctx.mapper());
+            expect(proof, SyncFrame.AUTH);
+            if (!auth.checkProof(proof.proof(), "client", theirNonce, myNonce, peerId, ctx.nodeId())) {
+                return SyncResult.failed(peerId, peerName, false, PeerAuth.REJECTED + WRONG_KEY, started);
+            }
+            SecureFrames frames = new SecureFrames(in, out, ctx.mapper(), auth.sessionKey(theirNonce, myNonce));
+
+            // 2. Sync, every frame signed
+            SyncFrame hello = frames.receive();
+            expect(hello, SyncFrame.HELLO);
             // One session per peer: if we are already syncing with this laptop, ask it to try later
             if (!ctx.activePeers().add(peerId)) {
-                FrameCodec.send(out, ctx.mapper(), SyncFrame.busy("already syncing"));
+                frames.send(SyncFrame.busy("already syncing"));
                 return SyncResult.failed(peerId, peerName, false, "busy", started);
             }
             registered = true;
 
-            FrameCodec.send(out, ctx.mapper(), SyncFrame.hello(ctx.nodeId(), ctx.nodeName(), ctx.store().summary()));
+            frames.send(SyncFrame.hello(ctx.nodeId(), ctx.nodeName(), ctx.store().summary()));
             SyncBatch mine = ctx.store().newerThan(hello.summary());
-            FrameCodec.send(out, ctx.mapper(), SyncFrame.batch(mine));
+            frames.send(SyncFrame.batch(mine));
 
-            SyncFrame theirs = FrameCodec.receive(in, ctx.mapper());
+            SyncFrame theirs = frames.receive();
             expect(theirs, SyncFrame.BATCH);
             int received = deliver(theirs.batch(), ctx);
 
             // Free this peer before the last frame, so a sync it starts right after BYE isn't turned away
             ctx.activePeers().remove(peerId);
             registered = false;
-            FrameCodec.send(out, ctx.mapper(), SyncFrame.bye(received));
+            frames.send(SyncFrame.bye(received));
             return new SyncResult(peerId, peerName, false, mine.size(), received, true, null, started,
                     System.currentTimeMillis());
         } catch (IOException | RuntimeException e) {
@@ -113,6 +159,14 @@ public final class SyncSession {
                 ctx.activePeers().remove(peerId);
             }
         }
+    }
+
+    private static String nonce(SyncFrame frame) throws IOException {
+        String n = frame.nonce();
+        if (n == null || n.length() < 16 || n.length() > 64) {
+            throw new IOException("Bad handshake nonce");
+        }
+        return n;
     }
 
     private static int deliver(SyncBatch batch, SyncContext ctx) {

@@ -180,10 +180,10 @@ public class ApiController {
                 discoveryService.getBeaconIntervalMs(), discoveryService.getNextBeaconInMs());
         SyncView sync = new SyncView(syncService.isRunning(), syncService.getStatus(), syncService.getGossipIntervalMs(),
                 syncService.getNextSyncInMs(), syncService.getTotalSent(), syncService.getTotalReceived(),
-                syncService.getQueued());
+                syncService.getQueued(), syncService.networkKeyFingerprint());
         List<PeerView> peers = peerService.all().stream()
                 .map(p -> PeerView.of(p, syncService.lastSync(p.getNodeId()).orElse(null),
-                        peerService.onlineUsers(p))).toList();
+                        peerService.onlineUsers(p), syncService.trustOf(p))).toList();
         boolean admin = userService.findById(userId).map(u -> u.getRole() == Role.ADMIN).orElse(false);
         List<OnlineView> online = presence.online().stream().map(s -> OnlineView.of(s, userId, admin)).toList();
         return new NetworkResponse(node, discovery, sync, peers, online);

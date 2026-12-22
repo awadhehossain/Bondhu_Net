@@ -27,10 +27,13 @@ public class BeaconSender implements Runnable {
     private final AtomicLong lastSentAt;
     private final java.util.function.IntSupplier onlineUsers;
     private final int webPort;
+    private final com.error404.bondhunet.sync.PeerAuth auth;
 
     public BeaconSender(MulticastSocket socket, InetAddress group, int port, NodeIdentity self,
                         MessageRepository messageRepository, ObjectMapper mapper, AtomicLong lastSentAt,
-                        java.util.function.IntSupplier onlineUsers, int webPort) {
+                        java.util.function.IntSupplier onlineUsers, int webPort,
+                        com.error404.bondhunet.sync.PeerAuth auth) {
+        this.auth = auth;
         this.onlineUsers = onlineUsers;
         this.webPort = webPort;
         this.socket = socket;
@@ -46,8 +49,9 @@ public class BeaconSender implements Runnable {
     public void run() {
         // Catch everything: an exception escaping a scheduled task silently cancels all future runs.
         try {
-            HelloPacket hello = new HelloPacket(HelloPacket.TYPE, self.getNodeId(), self.getNodeName(),
-                    self.getTcpPort(), messageRepository.count(), onlineUsers.getAsInt(), webPort);
+            HelloPacket unsigned = new HelloPacket(HelloPacket.TYPE, self.getNodeId(), self.getNodeName(),
+                    self.getTcpPort(), messageRepository.count(), onlineUsers.getAsInt(), webPort, null);
+            HelloPacket hello = unsigned.signed(auth.beaconMac(unsigned));
             byte[] bytes = mapper.writeValueAsBytes(hello);
             socket.send(new DatagramPacket(bytes, bytes.length, group, port));
             lastSentAt.set(System.currentTimeMillis());

@@ -55,11 +55,14 @@ public class DiscoveryService implements SmartLifecycle {
     private final com.error404.bondhunet.service.PresenceService presence;
 
     private final int webPort;
+    private final com.error404.bondhunet.sync.PeerAuth auth;
 
     public DiscoveryService(NetworkProperties props, NodeIdentity self, PeerService peerService,
                             MessageRepository messageRepository, ObjectMapper mapper,
                             com.error404.bondhunet.service.PresenceService presence,
-                            @org.springframework.beans.factory.annotation.Value("${server.port:8080}") int webPort) {
+                            @org.springframework.beans.factory.annotation.Value("${server.port:8080}") int webPort,
+                            com.error404.bondhunet.sync.PeerAuth auth) {
+        this.auth = auth;
         this.presence = presence;
         this.webPort = webPort;
         this.props = props;
@@ -96,12 +99,12 @@ public class DiscoveryService implements SmartLifecycle {
             listenerThread = Thread.ofPlatform()
                     .name("bn-multicast-listener")
                     .daemon(true)
-                    .start(new MulticastListener(socket, self, peerService, mapper, () -> running));
+                    .start(new MulticastListener(socket, self, peerService, mapper, () -> running, auth));
 
             beaconExecutor = Executors.newSingleThreadScheduledExecutor(named("bn-beacon"));
             beaconExecutor.scheduleAtFixedRate(
                     new BeaconSender(socket, group, udp.port(), self, messageRepository, mapper, lastBeaconAt,
-                            presence::count, webPort),
+                            presence::count, webPort, auth),
                     0, props.discovery().beaconIntervalMs(), TimeUnit.MILLISECONDS);
 
             cleanerExecutor = Executors.newSingleThreadScheduledExecutor(named("bn-peer-cleaner"));

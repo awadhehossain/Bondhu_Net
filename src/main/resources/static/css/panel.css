@@ -342,3 +342,7 @@
 @media (max-width: 760px) {
   .login-check { grid-template-columns: 1fr; }
 }
+
+/* Network page: peer verification line under the Sync heading */
+.sync-key { margin: 0 0 14px; font-size: 13px; line-height: 1.55; }
+.sync-key strong { color: var(--text); letter-spacing: 0.04em; }
